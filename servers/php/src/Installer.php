@@ -35,6 +35,7 @@ final class Installer
         if ($path === $self->base . '/browser' || (is_string($path) && str_starts_with($path, $self->base . '/browser/'))) {
             ClientApp::serve($self->appDir(), $self->base . '/browser', ['stepdoc-base' => $self->base . '/browser']);
         }
+        ClientApp::assets($self->appDir(), $self->base);
         if (!$self->complete()) {
             ClientApp::serve($self->appDir(), $self->base, ['stepdoc-api' => $self->base . '/api/v1/', 'stepdoc-install' => $self->base . '/install.php']);
         }

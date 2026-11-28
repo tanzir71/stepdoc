@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test:extension": "vitest run --config vitest.extension.config.ts",
+    "test:worker": "vitest run --config vitest.worker.config.ts",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit"
@@ -15,6 +16,7 @@
     "@stepdoc/storage": "workspace:*",
     "@types/node": "24.3.0",
     "typescript": "5.9.2",
-    "vitest": "3.2.4"
+    "vitest": "3.2.4",
+    "wrangler": "4.169.0"
   }
 }

@@ -14,6 +14,8 @@ Back up a workspace from **Settings → Storage & deploy → Export everything (
 
 Contributors can run `pnpm install --frozen-lockfile` and `pnpm build:extension` to compile all three browser packages. ZIPs are written to `dist/` and `site/downloads/`. The browser SPA also runs with `pnpm dev` at <http://127.0.0.1:3200>; see [apps/app/README.md](apps/app/README.md). Remaining v2 parity work is tracked in the handoff and progress log.
 
+The [Cloudflare storage foundation](servers/worker/README.md) adds a local Hono/D1/R2 Storage API with scoped token administration, guide/history persistence and private images. Run `pnpm test:contract --target=worker` for its real local storage checks. Cloudflare browser sign-in, pairing and capture ingestion remain Day 2 work; this foundation does not replace the working offline extension.
+
 ## Legacy v1 reference
 
 The setup and product documentation below describe the shipped v1 app, available with `pnpm dev:legacy`, until the v2 targets reach parity.

@@ -9,6 +9,9 @@ playwright-report
 *.tsbuildinfo
 .wxt
 .output
+.wrangler
+.dev.vars*
+servers/worker/.env*
 
 .vercel
 servers/php/vendor/

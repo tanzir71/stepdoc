@@ -195,6 +195,8 @@ try {
     page.on('pageerror', (error) => failures.push(error.message)),
   )
   const worker = await extensionWorker(context)
+  let workerClosed = false
+  worker.on('close', () => { workerClosed = true })
   const workerUrl = new URL(worker.url())
   const origin = `${workerUrl.protocol}//${workerUrl.host}`
   assert(
@@ -608,8 +610,31 @@ try {
   await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
   await fixture.goto(`${base}/contract?private=PRIVATE_QUERY#PRIVATE_FRAGMENT`)
   await fixture.bringToFront()
+  const contractStartAt = performance.now()
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })).catch(async (error) => {
+      const state = await panel.evaluate(async () => {
+        const snapshot = await chrome.storage.local.get([
+          'recording', 'captureReview', 'captureError', 'capturedSteps',
+        ])
+        return {
+          recording: !!snapshot.recording,
+          phase: ['idle', 'starting', 'recording', 'paused', 'review'].includes(snapshot.captureReview?.phase)
+            ? snapshot.captureReview.phase : 'unknown',
+          failed: !!snapshot.captureError,
+          count: snapshot.capturedSteps?.length ?? 0,
+        }
+      }).catch(() => ({ controlsUnavailable: true }))
+      console.log('Contract Start transport boundary', {
+        elapsed: Math.round(performance.now() - contractStartAt),
+        workerClosed,
+        workerPresent: context.serviceWorkers().includes(worker),
+        controlsClosed: panel.isClosed(),
+        sourceClosed: fixture.isClosed(),
+        state,
+      })
+      throw error
+    }),
     { ok: true },
   )
   await fixture.getByRole('button', { name: 'Open confirmation' }).click()

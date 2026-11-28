@@ -5,6 +5,12 @@ namespace StepDoc;
 final class HostedApp
 {
     public function __construct(private readonly Config $config) {}
+    public function serveAssets(): void
+    {
+        $base = substr($this->config->apiPath, 0, -strlen('/api/v1'));
+        ClientApp::assets($this->config->appDir, $base . '/browser');
+        ClientApp::assets($this->config->appDir, $base);
+    }
     public function serve(): void
     {
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);

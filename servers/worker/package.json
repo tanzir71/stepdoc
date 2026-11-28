@@ -1,0 +1,30 @@
+{
+  "name": "@stepdoc/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "test": "vitest run && pnpm --filter @stepdoc/contract test:worker",
+    "admin": "tsx scripts/admin.ts",
+    "db:migrate": "wrangler d1 migrations apply stepdoc --local"
+  },
+  "dependencies": {
+    "@stepdoc/schema": "workspace:*",
+    "@stepdoc/storage": "workspace:*",
+    "hono": "4.13.23",
+    "zod": "4.0.17"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261128.1",
+    "@types/node": "24.3.0",
+    "esbuild": "0.25.9",
+    "tsx": "4.23.15",
+    "typescript": "5.9.2",
+    "vitest": "3.2.4",
+    "wrangler": "4.169.0"
+  }
+}

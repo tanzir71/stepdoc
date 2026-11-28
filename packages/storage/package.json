@@ -8,7 +8,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./indexeddb": "./src/indexeddb.ts",
-    "./http": "./src/http.ts"
+    "./http": "./src/http.ts",
+    "./guides": "./src/guides.ts",
+    "./adapter": "./src/adapter.ts"
   },
   "scripts": {
     "build": "tsc --noEmit",
@@ -16,7 +18,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run && node tests/browser.verify.mjs && node tests/http-browser.verify.mjs"
   },
-  "dependencies": { "@stepdoc/schema": "workspace:*" },
+  "dependencies": {
+    "@stepdoc/schema": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "24.3.0",
     "playwright": "1.55.0",

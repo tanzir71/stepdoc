@@ -227,7 +227,7 @@ describe('Storage API v1 capture ingestion', () => {
       403,
       'forbidden',
     )
-    const writer = fixture.issue(['guides:read', 'guides:write'])
+    const writer = await fixture.issue(['guides:read', 'guides:write'])
     await denied(
       await request(
         `guides/${input.id}/blobs`,
@@ -246,7 +246,7 @@ describe('Storage API v1 capture ingestion', () => {
       'forbidden',
     )
     await denied(await request('guides', 'POST', input), 403, 'forbidden')
-    const peer = fixture.issue(['capture:write', 'guides:read'])
+    const peer = await fixture.issue(['capture:write', 'guides:read'])
     await denied(
       await request('sessions', 'POST', input, peer.token),
       409,

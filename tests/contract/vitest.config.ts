@@ -14,6 +14,7 @@ export default defineConfig({
       `${process.env.STEPDOC_CONTRACT_TARGET ?? 'php'}.storage-ui.test.ts`,
       `${process.env.STEPDOC_CONTRACT_TARGET ?? 'php'}.installer.test.ts`,
       `${process.env.STEPDOC_CONTRACT_TARGET ?? 'php'}.backups.test.ts`,
+      `${process.env.STEPDOC_CONTRACT_TARGET ?? 'php'}.assets.test.ts`,
     ],
     fileParallelism: false,
     // Contract cases include durable disk writes and process restart, not UI latency measurements.

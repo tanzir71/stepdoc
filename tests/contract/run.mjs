@@ -6,7 +6,7 @@ const target =
   process.argv.find((value) => value.startsWith('--target='))?.slice(9) || 'php'
 if (!['php', 'worker', 'node'].includes(target))
   throw new Error('Expected --target=php|worker|node')
-if (target !== 'php')
+if (target === 'node')
   throw new Error(`The ${target} contract launcher is not implemented yet`)
 const require = createRequire(import.meta.url)
 const cli = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs')
@@ -39,9 +39,17 @@ const vite = join(
   dirname(appRequire.resolve('vite/package.json')),
   'bin/vite.js',
 )
-const built = await run(
-  [vite, 'build'],
-  new URL('../../apps/app/', import.meta.url),
-)
+const built =
+  target === 'php'
+    ? await run([vite, 'build'], new URL('../../apps/app/', import.meta.url))
+    : 0
 process.exitCode =
-  built || (await run([cli, 'run'], new URL('./', import.meta.url)))
+  built ||
+  (await run(
+    [
+      cli,
+      'run',
+      ...(target === 'worker' ? ['--config', 'vitest.worker.config.ts'] : []),
+    ],
+    new URL('./', import.meta.url),
+  ))

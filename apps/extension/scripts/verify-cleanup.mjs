@@ -250,6 +250,9 @@ try {
   await panel.keyboard.press('Escape')
   await expect(dialog).not.toBeVisible()
   await expect(panel.locator('[data-sd="capture-cleanup-open"]')).toBeFocused()
+  // Native close hides the dialog before its queued close event clears the
+  // route. Await that transition within the existing default assertion budget.
+  await expect(panel).not.toHaveURL(/[?&]cleanup=/)
   assert.equal(
     digest((await raw()).capturedSteps),
     digest(retained.capturedSteps),

@@ -340,8 +340,10 @@ try {
   )
 
   await popup.click('capture-agent-context')
+  // The first preference write creates captureReview asynchronously. Keep
+  // polling its persisted value while that initial record is still absent.
   await expect
-    .poll(async () => (await state()).captureReview.preferences.agentContext)
+    .poll(async () => (await state()).captureReview?.preferences?.agentContext)
     .toBe(false)
   await popup.close()
   popup = await open()
@@ -364,7 +366,7 @@ try {
       ...(type === 'keyDown' ? { text: '\r', unmodifiedText: '\r' } : {}),
     })
   await expect
-    .poll(async () => (await state()).captureReview.preferences.agentContext)
+    .poll(async () => (await state()).captureReview?.preferences?.agentContext)
     .toBe(true)
   await popup.click('capture-smart-blur')
   await popup.close()

@@ -5,6 +5,17 @@ namespace StepDoc;
 /** Static client serving shared by installed, initial-setup and explicit browser mode. */
 final class ClientApp
 {
+    /** Serve only checked compiled assets before any database initialization. */
+    public static function assets(string $directory, string $base): void
+    {
+        $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);
+        if (!is_string($path) || !str_starts_with($path, $base . '/')) return;
+        $relative = substr($path, strlen($base));
+        if ($relative === '/theme-init.js' || str_starts_with($relative, '/assets/')) {
+            // Reuse the normal MIME, method, traversal and realpath checks.
+            self::serve($directory, $base, []);
+        }
+    }
     public static function serve(string $directory, string $base, array $metadata): never
     {
         $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH);

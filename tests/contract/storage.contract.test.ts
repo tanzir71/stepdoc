@@ -116,8 +116,8 @@ describe('Storage API v1 contract', () => {
       403,
       'forbidden',
     )
-    const revoked = fixture.issue(['guides:read'])
-    fixture.revoke(revoked.id)
+    const revoked = await fixture.issue(['guides:read'])
+    await fixture.revoke(revoked.id)
     await error(await call('guides', {}, revoked.token), 401, 'unauthorized')
   })
   it('creates schema-normalized guides with stable identity and rejects duplicates', async () => {
@@ -210,7 +210,7 @@ describe('Storage API v1 contract', () => {
       )
     }
   })
-  it('writes unlimited immutable versions and enforces If-Match atomically across processes', async () => {
+  it('writes unlimited immutable versions and enforces If-Match atomically across independent writers', async () => {
     const original = await create(document('versioned-guide'))
     const first = { ...original, title: 'Writer A' },
       second = { ...original, title: 'Writer B' }
@@ -461,7 +461,7 @@ describe('Storage API v1 contract', () => {
       fixture.extension.token,
     )
     expect(response.status).toBe(200)
-    fixture.revoke(fixture.extension.id)
+    await fixture.revoke(fixture.extension.id)
     const revoked = await call(
       'guides',
       { headers: { Origin: fixture.extensionOrigin } },

@@ -400,7 +400,28 @@ try {
       .toBe(2)
     await press('capture-review')
     await waitPhase('review')
-    await panel.getByRole('textbox', { name: 'Guide title' }).fill(title)
+    await panel.getByRole('textbox', { name: 'Guide title' }).fill(title).catch(async (error) => {
+      const snapshot = await state().catch(() => null)
+      console.log('Paired review visibility boundary', {
+        recording: !!snapshot?.recording,
+        phase: ['idle', 'starting', 'recording', 'paused', 'review', 'saving'].includes(snapshot?.captureReview?.phase)
+          ? snapshot.captureReview.phase : 'unknown',
+        failed: !!snapshot?.captureError,
+        count: snapshot?.capturedSteps?.length ?? 0,
+        workerPresent: context.serviceWorkers().includes(worker),
+        page: await panel.evaluate(() => ({
+          visibility: document.visibilityState,
+          focus: document.hasFocus(),
+          view: ['idle', 'recording', 'paused', 'review', 'pair', 'guide-me'].includes(new URL(location.href).searchParams.get('view'))
+            ? new URL(location.href).searchParams.get('view') : 'unknown',
+          titleField: !!document.querySelector('input[aria-label="Guide title"]'),
+          reviewAction: !!document.querySelector('[data-sd="capture-review"]'),
+          saveAction: !!document.querySelector('[data-sd="capture-save"]'),
+          pairing: !!document.querySelector('[data-sd="pair-submit"]'),
+        })).catch(() => ({ unavailable: true })),
+      })
+      throw error
+    })
     const value = await state()
     assert.equal(value.captureReview.destination.kind, 'server')
     assert.deepEqual(

@@ -76,6 +76,8 @@ Agents drive this app through the accessibility tree. Treat these as acceptance 
 
 ## Working style
 
+- Owner update, 2026-11-29: implement the approved weekly package only. Day 1 is the Cloudflare storage foundation. After verification, commit/push to `main`, report the result, and ask before starting Day 2 or another package. This approval boundary supersedes automatic continuation between packages; automated testing and routine implementation still proceed without owner involvement.
+
 - Follow the loop protocol in CODEX_HANDOFF_V2.md §15: one unit of work per run, verify, record in PROGRESS_V2.md, commit, push `main` directly without a PR.
 - Conventional commits. No `any`, no unexplained `@ts-ignore`.
 - When something needs credentials, a live service or a decision, use the defaults in CODEX_HANDOFF_V2.md §16, log it under "Owner later", and take the largest unblocked task.

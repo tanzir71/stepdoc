@@ -12,8 +12,8 @@ export interface ContractFixture {
   extension: IssuedToken
   extensionOrigin: string
   maxUploadBytes: number
-  issue(scopes: string[]): IssuedToken
-  revoke(id: string): unknown
+  issue(scopes: string[]): IssuedToken | Promise<IssuedToken>
+  revoke(id: string): unknown | Promise<unknown>
   restart(): Promise<void>
   close(): Promise<void>
 }
@@ -23,5 +23,9 @@ export async function provision(
   const target = process.env.STEPDOC_CONTRACT_TARGET ?? 'php'
   if (target === 'php')
     return { ...(await phpFixture(options)), target: 'php-sqlite' }
+  if (target === 'worker') {
+    const { workerFixture } = await import('./worker-fixture')
+    return workerFixture(options)
+  }
   throw new Error(`The ${target} contract fixture is not implemented yet`)
 }

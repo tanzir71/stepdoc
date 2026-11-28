@@ -9,10 +9,12 @@ try {
     \StepDoc\Application::headers();
     \StepDoc\Installer::intercept();
     $config = new \StepDoc\Config();
+    $app = new \StepDoc\HostedApp($config);
+    $app->serveAssets();
     $db = new \StepDoc\Database($config);
     $backups = new \StepDoc\Backups($db);
     $backups->daily();
-    (new \StepDoc\HostedApp($config))->serve();
+    $app->serve();
     (new \StepDoc\Application($db, $backups))->run();
 } catch (Throwable $error) {
     $known = $error instanceof \StepDoc\ApiError;

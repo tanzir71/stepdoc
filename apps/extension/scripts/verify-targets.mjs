@@ -60,15 +60,25 @@ try {
   const extensionId = new URL(worker.url()).host
   const origin = `chrome-extension://${extensionId}`
   const failures = []
+  const nonlocalSchemes = new Set()
+  let internalDiscoveryRequests = 0
   const watchPage = (page) => {
     page.on('pageerror', () => failures.push('Page runtime error'))
     page.on('request', (request) => {
+      // The cold-worker helper reads Chromium's own extension manager. Those
+      // browser-internal resources are not outbound network requests.
+      if (new URL(request.url()).protocol === 'chrome:') {
+        internalDiscoveryRequests++
+        return
+      }
       if (
         ![base, other, origin, 'data:', 'blob:'].some((prefix) =>
           request.url().startsWith(prefix),
         )
-      )
+      ) {
+        nonlocalSchemes.add(new URL(request.url()).protocol)
         failures.push('Nonlocal request')
+      }
     })
   }
   context.on('page', watchPage)
@@ -166,6 +176,10 @@ try {
       [],
       `Axe ${name}`,
     )
+    // Axe opens/closes a blank tab, triggering the picker's real tab-event
+    // refresh. Snapshot its completed inventory, within the default budget.
+    await expect(page.getByRole('region', { name: 'Web page to record', exact: true }))
+      .toHaveAttribute('aria-busy', 'false')
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -478,7 +492,24 @@ try {
   context.setDefaultTimeout(15_000)
   context.setDefaultNavigationTimeout(20_000)
   context.on('page', watchPage)
-  worker = await extensionWorker(context)
+  // Force the real browser-internal discovery path under the request guard.
+  const beforeDiscoveryRequests = internalDiscoveryRequests
+  let firstReferenceInventory = true
+  worker = await extensionWorker(new Proxy(context, {
+    get(target, key) {
+      if (key === 'serviceWorkers') return () => {
+        if (firstReferenceInventory) {
+          firstReferenceInventory = false
+          return []
+        }
+        return target.serviceWorkers()
+      }
+      const value = Reflect.get(target, key)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  }))
+  assert(internalDiscoveryRequests > beforeDiscoveryRequests,
+    'Cold discovery must exercise the actual browser-internal page under the guard')
   const referenceSource = await context.newPage()
   await referenceSource.goto(`${other}/reference`)
   recovered = await context.newPage()
@@ -496,6 +527,8 @@ try {
   await expect(hook('capture-start', recovered)).toBeEnabled()
   // Canonicalize the changing fixture identity in this reference-only tree.
   const normalize = async (name) => {
+    await expect(recovered.getByRole('region', { name: 'Web page to record', exact: true }))
+      .toHaveAttribute('aria-busy', 'false')
     const aria = `${await recovered.locator('.capture-panel').ariaSnapshot()}\n`
       .replaceAll(other, '<source>')
       .replaceAll(`tab ${available.tabId}`, 'tab <source-tab>')
@@ -602,6 +635,7 @@ try {
   assert(!recovered.url().includes('source=04'))
   await normalize('source-invalid')
   assert.equal(uploads, 0)
+  if (nonlocalSchemes.size) console.log('Rejected request schemes', [...nonlocalSchemes])
   assert.deepEqual(failures, [])
   console.log(
     'Native capture targets verified: private origin-only inventory, real source-world rejection, explicit selection across pairing/reload/review, changed/closed/session-expired protection, exact cross-window camera start, controls closure/retry, real browser-restart recovery, geometry and light/dark/narrow aria/axe; no upload.',

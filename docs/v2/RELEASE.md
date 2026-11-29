@@ -1,0 +1,45 @@
+# StepDoc 0.2.3 — offline release handoff
+
+Day 7 packages the approved seven-day delivery. This is the offline extension/browser-client release, qualified with local smoke tests only. The complete v2 handoff and milestone acceptance checklists remain in progress.
+
+## Deliverables
+
+- `stepdoc-offline.zip`: the complete ready-to-use client kit, containing all three compiled extension ZIPs, the optional compiled browser app, instructions, format/AI documentation, licenses and an internal manifest/checksum list.
+- `stepdoc-chrome.zip`, `stepdoc-edge.zip`, `stepdoc-firefox.zip`: individual compiled, unsigned extensions.
+- `stepdoc-browser.zip`: compiled Vite SPA with a dependency-free, loopback-only Node static server. No package install/build is required after extraction. Node 22.12+ or another static web server is needed only for this optional browser-app path.
+- `release.json`, `extensions.json`, `SHA256SUMS.txt`: version, source fingerprints, compiled-artifact sizes and SHA-256 checksums.
+- `smoke-results.json`: current local smoke receipt bound to the exact outer-kit checksum. Building a kit does not imply a passed smoke run.
+
+The client release includes capture/review/local save, an editor and library, redaction, native printable PDF, embedded HTML, Markdown, DOCX, portable `.stepdoc` and workspace backups, JSON/Playwright/SKILL exports, and documentation-site ZIPs. No Internet/backend is required for the extension's local capture/editor/export flow. The optional browser app uses a local/static host for its files; it has no service worker and does not promise a serverless offline reload.
+
+Days 1–4 delivered Cloudflare and Node storage, sign-in, pairing and capture ingestion; existing PHP foundations remain available. Day 5 added owner-configured, reviewed AI cleanup with encrypted private provider settings and local mock coverage. Day 6 added downloadable human/agent documentation sites. These backends remain source-based optional targets with their existing setup instructions, not provisioned services or turnkey server binaries in this client kit.
+
+## Smoke qualification
+
+`pnpm release:build` freshly compiles the SPA and all three extensions, validates extension provenance and rejects source changes while packaging. No private runtime directory/configuration is collected. ZIP entries and source inputs are bounded to the compiled client and explicit release documents. The release has separate normalized runtime and packaging source fingerprints, so changes to either invalidate its integrity check.
+
+`pnpm release:check` reproduces the expected client kit from the current compiled outputs and compares its bytes, checksums and metadata. It is an integrity check, not a test-pass claim. `pnpm release:smoke` checks that kit, runs the delivered-Chrome capture/save smoke, existing backend-free document/site/PDF/backup smoke, and the packaged browser-app startup/deep-link/site-export smoke. It writes an explicit pending/running/passed/failed receipt for the exact kit checksum; failed steps do not become a qualified release.
+
+These commands use local fixtures and actual extracted client archives. No whole `pnpm verify`, broad capture/a11y matrix, live provider call or account access is part of Day 7. Historical backend checks remain recorded in PROGRESS_V2.md; they are not relabelled as new Day 7 results. Firefox is compiled and its archive is inspected; Chrome supplies the native loaded-extension smoke. Owner testing covers the broader browser/device/provider combinations.
+
+## Known limits and follow-up
+
+- Unsigned Chrome/Edge unpacked installation and Firefox temporary loading; store publication/signing and Safari remain separate.
+- PDF uses native Print / Save as PDF. Replay specs require local Playwright and runtime environment variables; manual/incomplete steps stop explicitly. Exporting never executes replay or invents verification.
+- Browser/profile/extension-origin storage is private and local. Backup before clearing data, changing origins/folders or uninstalling. Credentials, trash and history are not in a workspace backup. Documentation sites are read-only copies.
+- Documentation-site download limits: 100 guides, 1,002 entries, 8 MiB source metadata and 256 MiB archive data. Open redactions and unapplied policy masks block it. Canonical links/sitemap need an explicit final public directory URL.
+- Optional AI needs a configured backend and provider; off by default, text-only, explicit request and reviewed selection. No agent access to the owner's billed accounts is authorized.
+- Node v1 migration, remaining server API/operational parity, collaboration/member-management screens, full published public-link handling, automatic GitHub publication, MCP/WebMCP and the replay CLI remain open. Backend data cleanup/retention and large-capture transport observations remain in the progress backlog.
+- No GitHub Actions, PR, GitHub release, deployment, repository-settings change or new milestone-completion tag is created by this delivery.
+
+## Rebuild
+
+From a source checkout with the pinned pnpm and dependencies installed:
+
+```text
+pnpm release:build
+pnpm release:smoke
+pnpm release:check
+```
+
+Outputs are copied to `dist/` and `site/downloads/`. Install instructions are in `scripts/release/START_HERE.md` and inside each client kit. Preserve the original font/software license files when redistributing.

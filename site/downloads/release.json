@@ -1,0 +1,89 @@
+{
+  "format": "stepdoc/offline-release@1",
+  "version": "0.2.3",
+  "qualification": "local-smoke-only",
+  "scope": "offline-extension-and-browser-client",
+  "runtimeSourceSha256": "12a510890a0c5f745b8c46016529f8635bbaa2b3323ab3441d9614ec3c5c25d2",
+  "packagingSourceSha256": "73bcbf80525890208269fc6844b5956ae77c13f3e8872303fb3f6b36fed3a82c",
+  "artifacts": [
+    {
+      "path": "extensions/stepdoc-chrome.zip",
+      "target": "chrome",
+      "bytes": 1277210,
+      "sha256": "08e70ae10b1902bba6dc30f4c0d6986e536a9560ae22ac691ea48b763ee248db",
+      "signed": false
+    },
+    {
+      "path": "extensions/stepdoc-edge.zip",
+      "target": "edge",
+      "bytes": 1277208,
+      "sha256": "a18adef56d4fe5005835e02fa28b45e645daff207438a6366bd4a98f51247a80",
+      "signed": false
+    },
+    {
+      "path": "extensions/stepdoc-firefox.zip",
+      "target": "firefox",
+      "bytes": 1276069,
+      "sha256": "1e13528f60f6a69c84aad68a84e6b47c53740f89aa8180eaf6bfb436f87bd31f",
+      "signed": false
+    },
+    {
+      "path": "browser/stepdoc-browser.zip",
+      "target": "browser",
+      "bytes": 601046,
+      "sha256": "5e38403b3a6ed4bdcafcc98130b0fad457ff41eb69aae09e91d6371ea1515ba8"
+    }
+  ],
+  "files": {
+    "browser/stepdoc-browser.zip": {
+      "sha256": "5e38403b3a6ed4bdcafcc98130b0fad457ff41eb69aae09e91d6371ea1515ba8",
+      "bytes": 601046
+    },
+    "docs/AI.md": {
+      "sha256": "58606af9c01bdec874354da558dbecb756f3a4b6b07278ee93bdab8ff25e240b",
+      "bytes": 8955
+    },
+    "docs/OFFLINE_SITES.md": {
+      "sha256": "8c8451af391f8d2a8976764064cf885845475098ea16e6784f6aed472088ffc0",
+      "bytes": 5377
+    },
+    "docs/RELEASE.md": {
+      "sha256": "17709cd21c361fd895ed9b2a6c563ba2ddf3d256839ca70adee7da4c42748e28",
+      "bytes": 5392
+    },
+    "extensions/stepdoc-chrome.zip": {
+      "sha256": "08e70ae10b1902bba6dc30f4c0d6986e536a9560ae22ac691ea48b763ee248db",
+      "bytes": 1277210
+    },
+    "extensions/stepdoc-edge.zip": {
+      "sha256": "a18adef56d4fe5005835e02fa28b45e645daff207438a6366bd4a98f51247a80",
+      "bytes": 1277208
+    },
+    "extensions/stepdoc-firefox.zip": {
+      "sha256": "1e13528f60f6a69c84aad68a84e6b47c53740f89aa8180eaf6bfb436f87bd31f",
+      "bytes": 1276069
+    },
+    "LICENSE.txt": {
+      "sha256": "1c27e3f2c57a6568958be523bdf2b95cf0fa68ca5dc04bcb79fa1fb4cb9b7bc0",
+      "bytes": 1063
+    },
+    "OFL.txt": {
+      "sha256": "930853ee1daa68554d9e35c8a9175affb74f699fad9a5da6ee5ebe76379d9137",
+      "bytes": 4368
+    },
+    "START_HERE.md": {
+      "sha256": "2bb6f367bc374929e918bf07146c8da82b708d687534757fe9493d3907604037",
+      "bytes": 5844
+    }
+  },
+  "bundle": {
+    "file": "stepdoc-offline.zip",
+    "bytes": 4405403,
+    "sha256": "b6da56c685a7ac4cd3a6face82d673da4ccbcb433f9107df022de62e5d7bb008"
+  },
+  "browser": {
+    "file": "stepdoc-browser.zip",
+    "bytes": 601046,
+    "sha256": "5e38403b3a6ed4bdcafcc98130b0fad457ff41eb69aae09e91d6371ea1515ba8"
+  }
+}

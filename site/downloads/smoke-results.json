@@ -1,0 +1,37 @@
+{
+  "format": "stepdoc/release-smoke@1",
+  "version": "0.2.3",
+  "bundleSha256": "b6da56c685a7ac4cd3a6face82d673da4ccbcb433f9107df022de62e5d7bb008",
+  "runtimeSourceSha256": "12a510890a0c5f745b8c46016529f8635bbaa2b3323ab3441d9614ec3c5c25d2",
+  "packagingSourceSha256": "73bcbf80525890208269fc6844b5956ae77c13f3e8872303fb3f6b36fed3a82c",
+  "level": "smoke-only",
+  "status": "passed",
+  "checkedAt": "2026-11-29T20:15:31.846Z",
+  "steps": [
+    {
+      "name": "distribution-integrity",
+      "status": "passed",
+      "elapsedMs": 905
+    },
+    {
+      "name": "compiled-capture",
+      "status": "passed",
+      "elapsedMs": 15782
+    },
+    {
+      "name": "offline-exports",
+      "status": "passed",
+      "elapsedMs": 13993
+    },
+    {
+      "name": "packaged-browser",
+      "status": "passed",
+      "elapsedMs": 10290
+    },
+    {
+      "name": "distribution-integrity-after-smoke",
+      "status": "passed",
+      "elapsedMs": 1671
+    }
+  ]
+}

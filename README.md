@@ -4,6 +4,16 @@
 
 The `main` branch implements [CODEX_HANDOFF_V2.md](CODEX_HANDOFF_V2.md), with direct commits and no PRs per the owner's instruction. See [PROGRESS_V2.md](PROGRESS_V2.md) for the current milestone and local verification evidence.
 
+Download the [complete offline release kit](site/downloads/stepdoc-offline.zip)
+and open its `START_HERE.md`. It contains the three compiled extensions, an
+optional [compiled browser app](site/downloads/stepdoc-browser.zip), instructions
+and licenses. [Checksums](site/downloads/SHA256SUMS.txt),
+[release metadata](site/downloads/release.json) and the
+[smoke receipt](site/downloads/smoke-results.json) identify the exact delivery.
+Qualification is **smoke tests only**; see the [release handoff](docs/v2/RELEASE.md)
+for install/backup instructions and remaining work. The extensions need no Node,
+build tools or backend; the optional browser app needs a local/static web server.
+
 Use the compiled extension: [Chrome ZIP](site/downloads/stepdoc-chrome.zip), [Edge ZIP](site/downloads/stepdoc-edge.zip), or [Firefox ZIP](site/downloads/stepdoc-firefox.zip). Unzip it and load the compiled manifest/folder as described in the [install guide](site/docs/index.html#browser). Node.js, build tools and a backend are not needed. These are unsigned local builds; store signing/listings remain separate.
 
 The v2 extension includes the full local library and editor, capture, redaction and portable image bundles using IndexedDB/OPFS. Export **PDF** through native **Print / Save as PDF**, self-contained **HTML** with embedded fonts/images, Markdown, DOCX, `.stepdoc`, guide.json, Playwright and SKILL.md. These exports work on-device without a backend, including offline. [Version and SHA-256 metadata](site/downloads/extensions.json) accompanies each compiled ZIP.
@@ -21,6 +31,11 @@ on the server, and offline cleanup/exports remain available without one.
 Back up a workspace from **Settings → Storage & deploy → Export everything (.stepdoc)**. Restore with **Import** in the destination library; guides become private copies and existing guides are kept. Workspace archives include up to 500 current guides and their redacted images, within 256 MB. Trash, version history and credentials are excluded. Export a backup before clearing browser data or removing an extension profile.
 
 Contributors can run `pnpm install --frozen-lockfile` and `pnpm build:extension` to compile all three browser packages. ZIPs are written to `dist/` and `site/downloads/`. The browser SPA also runs with `pnpm dev` at <http://127.0.0.1:3200>; see [apps/app/README.md](apps/app/README.md). Remaining v2 parity work is tracked in the handoff and progress log.
+
+For the complete client kit, run `pnpm release:build`, `pnpm release:smoke`, then
+`pnpm release:check`. The build starts with a pending smoke receipt; only the
+actual successful smoke run marks it passed. No deployment or GitHub release
+is created by these commands.
 
 The [Cloudflare Worker](servers/worker/README.md) serves the hosted app with passkey/recovery/optional-email sign-in, extension pairing, scoped capture uploads, D1 guide/history storage and private R2 images. Local first-owner setup works without email. Run `pnpm test:contract --target=worker` and `pnpm --filter @stepdoc/contract test:worker:extension` for actual local bindings, browser sign-in and loaded-extension checks.
 

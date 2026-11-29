@@ -263,7 +263,7 @@ describe('Storage API v1 authentication and devices', () => {
     60000,
   )
 
-  it('delivers a six-digit SMTP code once, consumes it atomically, and hides unknown addresses and delivery failure', async () =>
+  it('delivers a six-digit email code once, consumes it atomically, and hides unknown addresses and delivery failure', async () =>
     withFixture(async (fixture) => {
       const client = apiClient(fixture),
         email = fixture.members.owner.email

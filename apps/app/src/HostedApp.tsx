@@ -85,7 +85,9 @@ function AuthShell({
           <h1>{title}</h1>
           {children}
         </main>
-        <footer>Guides on your own server.</footer>
+        <aside className="hosted-footer" aria-label="Workspace information">
+          Guides on your own server.
+        </aside>
       </div>
     </div>
   )

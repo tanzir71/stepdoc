@@ -1,12 +1,50 @@
 import { phpFixture } from './php-fixture'
 import { smtpFixture } from './smtp-fixture'
+import { mailBindingFixture } from './mail-binding-fixture'
 
 export async function authFixture() {
   const target = process.env.STEPDOC_CONTRACT_TARGET ?? 'php'
-  if (target !== 'php')
-    throw new Error(
-      `The ${target} authentication provisioner is not implemented yet`,
-    )
+  if (target === 'worker') return workerAuthFixture()
+  if (target === 'php') return phpAuthFixture()
+  throw new Error(
+    `The ${target} authentication provisioner is not implemented yet`,
+  )
+}
+export async function workerAuthFixture() {
+  const { workerFixture } = await import('./worker-fixture')
+  const smtp = await mailBindingFixture()
+  try {
+    const fixture = await workerFixture({
+      hostname: 'localhost',
+      mail: smtp,
+      maxUploadBytes: 16 * 1024 * 1024,
+    })
+    try {
+      const owner = await fixture.member('owner@fixture.test', 'owner')
+      const editor = await fixture.member('editor@fixture.test', 'editor')
+      const viewer = await fixture.member('viewer@fixture.test', 'viewer')
+      return {
+        ...fixture,
+        smtp,
+        members: { owner, editor, viewer },
+        close: async () => {
+          try {
+            await fixture.close()
+          } finally {
+            await smtp.close()
+          }
+        },
+      }
+    } catch (error) {
+      await fixture.close()
+      throw error
+    }
+  } catch (error) {
+    await smtp.close()
+    throw error
+  }
+}
+export async function phpAuthFixture() {
   const smtp = await smtpFixture()
   try {
     const fixture = await phpFixture({
@@ -36,10 +74,11 @@ export async function authFixture() {
   }
 }
 export type AuthFixture = Awaited<ReturnType<typeof authFixture>>
+export type PhpAuthFixture = Awaited<ReturnType<typeof phpAuthFixture>>
 
 // Requests exercise the public HTTP boundary; administrative fixture hooks stay private.
 export function apiClient(
-  fixture: AuthFixture,
+  fixture: Pick<AuthFixture, 'server'>,
   origin = fixture.server.origin,
 ) {
   const cookies = new Map<string, string>()

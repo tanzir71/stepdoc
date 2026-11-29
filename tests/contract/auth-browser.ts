@@ -1,7 +1,7 @@
 import { chromium } from '@playwright/test'
 import type { AuthFixture } from './auth-fixture'
 
-export async function authBrowser(fixture: AuthFixture) {
+export async function authBrowser(fixture: Pick<AuthFixture, 'server'>) {
   const browser = await chromium.launch({ args: ['--disable-gpu'] })
   try {
     const context = await browser.newContext()

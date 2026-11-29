@@ -40,7 +40,15 @@ export async function workerCliFixture(
   await mkdir(join(root, 'test-results'), { recursive: true })
   const dataDir = await mkdtemp(join(root, 'test-results/worker-contract-'))
   const stateDir = join(dataDir, 'state'),
-    configPath = join(dataDir, 'wrangler.json')
+    configPath = join(dataDir, 'wrangler.json'),
+    keyFile = join(dataDir, '.dev.vars')
+  const authKey = [...crypto.getRandomValues(new Uint8Array(32))]
+    .map((n) => n.toString(16).padStart(2, '0'))
+    .join('')
+  await writeFile(keyFile, `STEPDOC_AUTH_KEY="${authKey}"\n`, {
+    flag: 'wx',
+    mode: 0o600,
+  })
   const port = await freePort()
   const origin = `http://127.0.0.1:${port}`,
     apiPath = '/tools/api/v1'
@@ -151,6 +159,8 @@ export async function workerCliFixture(
         '--no-bundle',
         '--config',
         configPath,
+        '--env-file',
+        keyFile,
         '--persist-to',
         stateDir,
         '--ip',
@@ -260,6 +270,7 @@ export async function workerCliFixture(
       dataDir,
       stateDir,
       configPath,
+      keyFile,
       workspaceId,
       owner,
       other,
@@ -271,7 +282,10 @@ export async function workerCliFixture(
       issue: (scopes: string[]) => issue(workspaceId, scopes),
       revoke: (id: string) => admin(platform.env.DB, 'token:revoke', { id }),
       command: (command: string, input: unknown) =>
-        admin(platform.env.DB, command, input),
+        admin(platform.env.DB, command, input, {
+          ...platform.env,
+          STEPDOC_AUTH_KEY: authKey,
+        }),
       inspect: async (sql: string, ...args: (string | number | null)[]) =>
         (
           await platform.env.DB.prepare(sql)

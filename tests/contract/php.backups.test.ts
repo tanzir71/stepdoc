@@ -28,7 +28,7 @@ import {
 } from '@stepdoc/schema/storage-api'
 import { HttpAdapter } from '@stepdoc/storage/http'
 import { phpFixture } from './php-fixture'
-import { authFixture, apiClient, type AuthFixture } from './auth-fixture'
+import { phpAuthFixture as authFixture, apiClient, type PhpAuthFixture as AuthFixture } from './auth-fixture'
 import { authBrowser } from './auth-browser'
 import { phpRoot, phpRuntime } from '../../servers/php/scripts/php.mjs'
 

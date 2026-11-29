@@ -2,6 +2,8 @@ import { z } from 'zod'
 import type { D1Database } from '@cloudflare/workers-types'
 import { apiScopeSchema } from '@stepdoc/schema/storage-api'
 import { ApiError, extensionOrigin, newId, textHash } from './util'
+import { emailSchema, keyed } from './auth-state'
+import type { Bindings } from './types'
 
 const workspaceInput = z.strictObject({
   name: z.string().trim().min(1).max(200),
@@ -41,7 +43,70 @@ function audit(
     )
 }
 /** Private local administration only. This module is never imported by fetch(). */
-export async function admin(db: D1Database, command: string, raw: unknown) {
+export async function admin(
+  db: D1Database,
+  command: string,
+  raw: unknown,
+  env?: Bindings,
+) {
+  if (command === 'member:create' || command === 'owner:create') {
+    const input = parse(
+      z.strictObject({
+        workspaceId: z.string().regex(/^[a-f0-9]{32}$/),
+        email: emailSchema,
+        name: z.string().trim().min(1).max(120),
+        role: z.enum(['owner', 'editor', 'viewer']).optional(),
+      }),
+      raw,
+    )
+    const id = newId(),
+      role = command === 'owner:create' ? 'owner' : (input.role ?? 'editor')
+    const code =
+      command === 'owner:create'
+        ? [...crypto.getRandomValues(new Uint8Array(12))]
+            .map((n) => n.toString(16).padStart(2, '0'))
+            .join('')
+            .toUpperCase()
+            .match(/.{6}/g)!
+            .join('-')
+        : undefined
+    const codeHash = code ? await keyed(env!, 'recovery', code) : undefined
+    const statements = [
+      db
+        .prepare(
+          `INSERT INTO members(id,workspace_id,email,name,role,created_at) SELECT ?,?,?,?,?,? WHERE ${command === 'owner:create' ? 'NOT EXISTS(SELECT 1 FROM members WHERE workspace_id=?)' : '1'}`,
+        )
+        .bind(
+          id,
+          input.workspaceId,
+          input.email,
+          input.name,
+          role,
+          new Date().toISOString(),
+          ...(command === 'owner:create' ? [input.workspaceId] : []),
+        ),
+    ]
+    if (codeHash)
+      statements.push(
+        db
+          .prepare(
+            'INSERT INTO recovery_codes SELECT ?,?,NULL WHERE EXISTS(SELECT 1 FROM members WHERE id=?)',
+          )
+          .bind(id, codeHash, id),
+      )
+    try {
+      const results = await db.batch(statements)
+      if (!results[0]!.meta.changes) throw new ApiError('conflict', 409)
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message.includes('UNIQUE constraint failed')
+      )
+        throw new ApiError('conflict', 409)
+      throw error
+    }
+    return { id, ...(code ? { recoveryCode: code } : {}) }
+  }
   if (command === 'workspace:create') {
     const input = parse(workspaceInput, raw),
       id = newId()

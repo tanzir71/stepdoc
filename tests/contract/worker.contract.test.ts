@@ -9,6 +9,8 @@ import { promisify } from 'node:util'
 import { createRequire } from 'node:module'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { apiClient } from './auth-fixture'
 import { workerFixture } from './worker-fixture'
 import { workerCliFixture } from './worker-cli-fixture'
 
@@ -31,6 +33,8 @@ async function cli(command: string, input: unknown): Promise<unknown> {
       local.configPath,
       '--persist-to',
       local.stateDir,
+      '--auth-key-file',
+      local.keyFile,
     ],
     {
       cwd: workerRoot,
@@ -103,7 +107,7 @@ async function upload(id: string) {
 async function fail(response: Response, status: number, code: string) {
   expect(response.status).toBe(status)
   expect(await response.json()).toMatchObject({
-    error: { code, message: `Storage operation failed: ${code}` },
+    error: { code, message: 'Storage operation failed.' },
   })
 }
 beforeAll(async () => {
@@ -135,7 +139,7 @@ describe('actual local D1/R2 storage boundaries', () => {
       members: false,
       passkeys: false,
       emailCodes: false,
-      captureBlobUpload: false,
+      captureBlobUpload: true,
       publicLinks: false,
       mcp: false,
       maxUploadBytes: 4096,
@@ -327,5 +331,112 @@ describe('actual local D1/R2 storage boundaries', () => {
       401,
       'unauthorized',
     )
+  })
+  it('signs in a CLI-provisioned owner, pairs and ingests a capture through an actual local Wrangler process across restart', async () => {
+    const owner = (await cli('owner:create', {
+      workspaceId: local.workspaceId,
+      name: 'Local owner',
+      email: 'cli-owner@fixture.test',
+    })) as { id: string; recoveryCode: string }
+    expect(typeof owner.recoveryCode === 'string').toBe(true)
+    const browser = apiClient(local)
+    const signed = await browser.request('auth/recovery', 'POST', {
+      email: 'cli-owner@fixture.test',
+      code: owner.recoveryCode,
+    })
+    expect(signed.status).toBe(200)
+    await signed.arrayBuffer()
+    expect(
+      (
+        await browser.request('auth/recovery', 'POST', {
+          email: 'cli-owner@fixture.test',
+          code: owner.recoveryCode,
+        })
+      ).status,
+    ).toBe(400)
+    const pair = await browser.request('pairing/codes', 'POST')
+    expect(pair.status).toBe(201)
+    const code = ((await pair.json()) as { code: string }).code
+    const origin = 'chrome-extension://' + 'e'.repeat(32)
+    const claimed = await browser.request(
+      'pairing/claim',
+      'POST',
+      { code, deviceName: 'CLI workflow device', extensionId: 'e'.repeat(32) },
+      { Origin: origin },
+    )
+    expect(claimed.status).toBe(201)
+    const token = issuedTokenSchema.parse(await claimed.json())
+    const initial = document('cli-captured-guide')
+    const guide = guideSchema.parse({
+      ...initial,
+      steps: initial.steps.map((step) => ({
+        ...step,
+        screenshot: {
+          original: null,
+          rendered: 'data:image/png;base64,' + png.toString('base64'),
+          width: 1,
+          height: 1,
+        },
+      })),
+    })
+    const captured = await fetch(local.server.api + 'sessions', {
+      method: 'POST',
+      headers: {
+        origin,
+        authorization: `Bearer ${token.token}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify(guide),
+      signal: AbortSignal.timeout(15000),
+    })
+    expect(captured.status).toBe(201)
+    const result = (await captured.json()) as {
+      guide: unknown
+      editUrl: string
+    }
+    const saved = guideSchema.parse(result.guide)
+    expect(result.editUrl).toBe('/tools/g/cli-captured-guide/edit')
+    await local.restart()
+    expect((await browser.request('auth/session')).status).toBe(200)
+    const bytes = await fetch(
+      local.server.api + 'blobs/' + saved.steps[0]!.screenshot!.rendered,
+      { headers: { authorization: `Bearer ${token.token}` } },
+    )
+    expect(bytes.status).toBe(200)
+    expect(Buffer.from(await bytes.arrayBuffer()).equals(png)).toBe(true)
+    const state = JSON.stringify(
+      await local.inspect('SELECT * FROM recovery_codes'),
+    )
+    expect(state.includes(owner.recoveryCode)).toBe(false)
+  })
+  it('creates a private local key file without printing the key or overwriting an existing one', async () => {
+    const path = join(local.dataDir, 'private.dev.vars')
+    const args = [
+      require.resolve('tsx/cli'),
+      join(workerRoot, 'scripts/admin.ts'),
+      'key:create',
+      '--auth-key-file',
+      path,
+    ]
+    const options = {
+      cwd: workerRoot,
+      encoding: 'utf8' as const,
+      windowsHide: true,
+      timeout: 20000,
+    }
+    const result = await execute(process.execPath, args, options)
+    expect(JSON.parse(result.stdout)).toEqual({ created: true })
+    const original = await readFile(path, 'utf8')
+    expect(/^STEPDOC_AUTH_KEY="[a-f0-9]{64}"\n$/.test(original)).toBe(true)
+    const key = original.match(/^STEPDOC_AUTH_KEY="([a-f0-9]{64})"\n$/)![1]!
+    expect(result.stdout.includes(key)).toBe(false)
+    let rejected = false
+    try {
+      await execute(process.execPath, args, options)
+    } catch {
+      rejected = true
+    }
+    expect(rejected).toBe(true)
+    expect((await readFile(path, 'utf8')) === original).toBe(true)
   })
 })

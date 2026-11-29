@@ -21,7 +21,7 @@
   gap: var(--sd-space-3);
 }
 .hosted-eyebrow,
-.hosted-card footer {
+.hosted-footer {
   color: var(--sd-text-tertiary);
   font: var(--sd-type-mono-s);
 }
@@ -73,7 +73,7 @@
   align-items: center;
 }
 [data-theme='dark'] .hosted-eyebrow,
-[data-theme='dark'] .hosted-card footer {
+[data-theme='dark'] .hosted-footer {
   color: var(--sd-text-secondary);
 }
 @media (max-width: 600px) {

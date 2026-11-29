@@ -12,4 +12,4 @@
   - button "Sign in with a passkey"
   - status
   - complementary "Sign-in help": Your saved guides stay on this server. A sign-in code can be used once.
-- contentinfo: Guides on your own server.
+- complementary "Workspace information": Guides on your own server.

@@ -5,7 +5,7 @@ import { readFile, writeFile } from 'node:fs/promises'
 import { guideSchema } from '@stepdoc/schema'
 import { HttpAdapter } from '@stepdoc/storage/http'
 import { importWorkspace } from '../../packages/core/src/export/workspace'
-import { authFixture, type AuthFixture } from './auth-fixture'
+import { phpAuthFixture as authFixture, type PhpAuthFixture as AuthFixture } from './auth-fixture'
 import { authBrowser } from './auth-browser'
 
 let fixture: AuthFixture

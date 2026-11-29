@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test:extension": "vitest run --config vitest.extension.config.ts",
-    "test:worker": "vitest run --config vitest.worker.config.ts",
+    "test:worker": "node run.mjs --target=worker",
+    "test:worker:extension": "pnpm --filter @stepdoc/extension build -b chrome && vitest run --config vitest.worker-extension.config.ts",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit"

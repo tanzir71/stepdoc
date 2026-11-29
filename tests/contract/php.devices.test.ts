@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { expect as browserExpect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { readFile, writeFile } from 'node:fs/promises'
-import { authFixture, type AuthFixture } from './auth-fixture'
+import { phpAuthFixture as authFixture, type PhpAuthFixture as AuthFixture } from './auth-fixture'
 import { authBrowser } from './auth-browser'
 import {
   issuedTokenSchema,

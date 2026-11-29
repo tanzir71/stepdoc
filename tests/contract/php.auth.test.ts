@@ -7,7 +7,7 @@ import {
   issuedTokenSchema,
 } from '@stepdoc/schema/storage-api'
 import { guideSchema } from '@stepdoc/schema'
-import { authFixture, apiClient, type AuthFixture } from './auth-fixture'
+import { phpAuthFixture as authFixture, apiClient, type PhpAuthFixture as AuthFixture } from './auth-fixture'
 import { authBrowser } from './auth-browser'
 
 let fixture: AuthFixture

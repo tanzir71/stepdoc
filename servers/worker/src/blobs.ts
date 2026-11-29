@@ -14,24 +14,12 @@ export async function putBlob(
   env: Bindings,
   principal: Principal,
   id: string,
-  request: Request,
+  request: Request | FormData,
   maxBytes: number,
 ) {
   const current = await guideRow(env, principal.workspace_id, id)
-  const contentType = request.headers.get('content-type')
-  if (!contentType?.toLowerCase().startsWith('multipart/form-data;'))
-    throw new ApiError('invalid_blob')
-  const body = await readBounded(request, maxBytes + 65536)
-  let form: FormData
-  try {
-    form = await new Request('https://private.invalid/', {
-      method: 'POST',
-      headers: { 'content-type': contentType },
-      body: new Uint8Array(body),
-    }).formData()
-  } catch {
-    throw new ApiError('invalid_blob')
-  }
+  const form =
+    request instanceof FormData ? request : await uploadForm(request, maxBytes)
   const entries = [...form]
   if (
     entries.length !== 3 ||
@@ -92,8 +80,6 @@ export async function putBlob(
       .run()
     if (!result.meta.changes) throw new ApiError('conflict', 409)
   } catch (error) {
-    // An uncertain D1 acknowledgement must never delete a committed image. If
-    // D1 itself is unavailable, retain the private object for later maintenance.
     const known = await env.DB.prepare('SELECT key FROM blobs WHERE key=?')
       .bind(key)
       .first()
@@ -102,6 +88,23 @@ export async function putBlob(
     if (!known) throw error
   }
   return { key }
+}
+export async function uploadForm(request: Request, maxBytes: number) {
+  const contentType = request.headers.get('content-type')
+  if (!contentType?.toLowerCase().startsWith('multipart/form-data;'))
+    throw new ApiError('invalid_blob')
+  const body = await readBounded(request, maxBytes + 65536)
+  let form: FormData
+  try {
+    form = await new Request('https://private.invalid/', {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body: new Uint8Array(body),
+    }).formData()
+  } catch {
+    throw new ApiError('invalid_blob')
+  }
+  return form
 }
 export async function getBlob(env: Bindings, workspace: string, key: string) {
   if (!validBlobKey(key)) throw new ApiError('not_found', 404)

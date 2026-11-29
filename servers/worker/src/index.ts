@@ -1,8 +1,25 @@
 import { Hono } from 'hono'
 import { StorageError } from '@stepdoc/storage/adapter'
 import type { Bindings } from './types'
-import { ApiError, config, jsonBody, MAX_JSON_BYTES } from './util'
-import { allowsOrigin, authenticate, requireScope } from './tokens'
+import {
+  ApiError,
+  config,
+  extensionOrigin,
+  jsonBody,
+  MAX_JSON_BYTES,
+} from './util'
+import { allowsOrigin, requireScope } from './tokens'
+import { authenticate, current, logout } from './sessions'
+import { authEnabled } from './auth-state'
+import {
+  options as passkeyOptions,
+  verify as passkeyVerify,
+  passkeysAvailable,
+} from './passkeys'
+import { requestCode, verifyCode, mailEnabled } from './codes'
+import { pairingCode, claim, list as devices, issue, revoke } from './devices'
+import { commitCapture, stageCapture } from './captures'
+import { serveClient } from './client'
 import {
   createGuide,
   saveGuide,
@@ -11,7 +28,7 @@ import {
   versions,
   listGuides,
 } from './guides'
-import { getBlob, putBlob } from './blobs'
+import { getBlob, putBlob, uploadForm } from './blobs'
 
 const app = new Hono<{ Bindings: Bindings }>()
 app.use('*', async (c, next) => {
@@ -20,7 +37,7 @@ app.use('*', async (c, next) => {
   c.header('Referrer-Policy', 'no-referrer')
   c.header(
     'Content-Security-Policy',
-    "default-src 'none'; frame-ancestors 'none'",
+    "default-src 'none'; connect-src 'self'; frame-ancestors 'none'",
   )
   c.header('Vary', 'Origin')
   if (new URL(c.req.url).protocol === 'https:')
@@ -38,7 +55,7 @@ app.onError((error, c) => {
     JSON.stringify({
       error: {
         code: failure.code,
-        message: failure.message,
+        message: 'Storage operation failed.',
         ...(failure.currentVersion !== undefined && {
           currentVersion: failure.currentVersion,
         }),
@@ -52,6 +69,7 @@ app.all('*', async (c) => {
   const settings = config(c.env)
   const url = new URL(c.req.url),
     request = c.req.raw
+  if (!url.pathname.startsWith(settings.apiPath + '/')) return serveClient(c)
   if (
     !url.pathname.startsWith(settings.apiPath + '/') ||
     /%(?:2f|5c|00)/i.test(url.pathname)
@@ -66,7 +84,11 @@ app.all('*', async (c) => {
   if (/[\\\0]/.test(route)) throw new ApiError('not_found', 404)
   const origin = request.headers.get('origin')
   if (origin !== null) {
-    if (origin !== settings.origin && !(await allowsOrigin(c.env, origin)))
+    if (
+      origin !== settings.origin &&
+      !(route === 'pairing/claim' && extensionOrigin(origin)) &&
+      !(await allowsOrigin(c.env, origin))
+    )
       throw new ApiError('forbidden', 403)
     c.header('Access-Control-Allow-Origin', origin)
     c.header(
@@ -105,7 +127,7 @@ app.all('*', async (c) => {
   if (route === 'health') {
     if (request.method !== 'GET') throw new ApiError('method_not_allowed', 405)
     await c.env.DB.prepare(
-      "SELECT name FROM d1_migrations WHERE name='0001-storage.sql'",
+      "SELECT name FROM d1_migrations WHERE name='0002-auth-capture.sql'",
     )
       .first()
       .then((value) => {
@@ -119,12 +141,12 @@ app.all('*', async (c) => {
       schema: 'stepdoc/guide@1',
       capabilities: {
         members: false,
-        passkeys: false,
-        emailCodes: false,
+        passkeys: authEnabled(c.env) && passkeysAvailable(settings.origin),
+        emailCodes: authEnabled(c.env) && mailEnabled(c),
         publicLinks: false,
         githubPages: false,
         mcp: false,
-        captureBlobUpload: false,
+        captureBlobUpload: true,
         maxUploadBytes: settings.maxUploadBytes,
         maxJsonBytes: MAX_JSON_BYTES,
       },
@@ -138,14 +160,77 @@ app.all('*', async (c) => {
         {
           id: 'sign-in',
           status: 'warn',
-          message:
-            'Storage foundation uses locally provisioned scoped tokens. Sign-in, pairing and capture ingestion are not available yet.',
+          message: authEnabled(c.env)
+            ? passkeysAvailable(settings.origin)
+              ? 'Passkey, recovery and configured email sign-in are available. Local administration provisions the first owner.'
+              : 'Recovery and configured email sign-in are available. Use a hostname to enable passkeys.'
+            : 'Configure the private authentication key before enabling sign-in and pairing.',
         },
       ],
     })
   }
-  const principal = await authenticate(c.env, request)
+  if (route === 'auth/session') {
+    if (request.method !== 'GET') throw new ApiError('method_not_allowed', 405)
+    return c.json(await current(c))
+  }
+  if (
+    [
+      'auth/passkey/options',
+      'auth/passkey/verify',
+      'auth/code/request',
+      'auth/code/verify',
+      'auth/recovery',
+      'auth/logout',
+      'pairing/claim',
+    ].includes(route)
+  ) {
+    if (request.method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    if (route === 'auth/logout') {
+      await logout(c)
+      return c.body(null, 204)
+    }
+    const input = await jsonBody(request)
+    if (route === 'auth/passkey/options')
+      return c.json(await passkeyOptions(c, input))
+    if (route === 'auth/passkey/verify')
+      return c.json(await passkeyVerify(c, input))
+    if (route === 'auth/code/request') {
+      await requestCode(c, input)
+      return c.json({ accepted: true }, 202)
+    }
+    if (route === 'auth/code/verify') return c.json(await verifyCode(c, input))
+    if (route === 'auth/recovery')
+      return c.json(await verifyCode(c, input, true))
+    return c.json(await claim(c, input), 201)
+  }
+  const principal = await authenticate(c)
   const method = request.method
+  if (route === 'sessions') {
+    if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    requireScope(principal, 'capture:write')
+    return c.json(
+      await commitCapture(c.env, principal, await jsonBody(request)),
+      201,
+    )
+  }
+  if (route === 'pairing/codes') {
+    if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    return c.json(await pairingCode(c, principal), 201)
+  }
+  if (route === 'tokens') {
+    if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    return c.json(await issue(c, principal, await jsonBody(request)), 201)
+  }
+  if (route === 'devices') {
+    if (method !== 'GET') throw new ApiError('method_not_allowed', 405)
+    return c.json(await devices(c, principal))
+  }
+  const device = route.match(/^devices\/([^/]+)$/)
+  if (device) {
+    if (method !== 'DELETE') throw new ApiError('method_not_allowed', 405)
+    await revoke(c, principal, device[1]!)
+    return c.body(null, 204)
+  }
   if (route === 'guides') {
     if (method === 'GET') {
       requireScope(principal, 'guides:read')
@@ -204,9 +289,14 @@ app.all('*', async (c) => {
       return c.json(await versions(c.env, principal.workspace_id, id, version))
     }
     if (operation === 'blobs' && !version && method === 'POST') {
+      const form = await uploadForm(request, settings.maxUploadBytes)
+      if (form.has('captureUuid')) {
+        requireScope(principal, 'capture:write')
+        return c.json(await stageCapture(c.env, principal, id, form), 201)
+      }
       requireScope(principal, 'guides:write')
       return c.json(
-        await putBlob(c.env, principal, id, request, settings.maxUploadBytes),
+        await putBlob(c.env, principal, id, form, settings.maxUploadBytes),
         201,
       )
     }

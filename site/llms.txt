@@ -9,12 +9,13 @@ Guide schema: https://tanzir71.github.io/stepdoc/site/docs/guide.schema.json
 
 ## Available now
 
-- Browser extension source builds for Chrome/Edge and Firefox; install instructions are in the documentation. A store listing is not available yet.
+- Compiled unsigned Chrome/Edge/Firefox extension ZIPs with offline exports; install instructions are in the documentation. Store listings are not available yet.
 - Local library and editor with IndexedDB/OPFS, capture, redaction layers, history, Guide Me and exports.
 - Typed values are never recorded. Fill steps reference variables or secrets; values for replay are supplied at runtime.
 - Redaction happens in the browser before screenshots are stored or uploaded. Servers receive only already-redacted pixels.
 - guide@1 JSON, Markdown, self-contained HTML, Playwright and SKILL.md exports use the production core exporters.
 - Accessible role/name targets with ordered selector fallbacks and expected results.
+- PHP and Cloudflare hosted sign-in (passkeys/recovery/configured email), extension pairing and private capture uploads have automated local coverage. Cloudflare first-owner setup works without email; its setup is documented in servers/worker/README.md in the source repository.
 
 ## Generated example
 
@@ -28,8 +29,8 @@ The fictional Ledgerly billing example uses an original design screenshot with b
 
 ## Target roadmap
 
-PHP + SQLite, Cloudflare Workers + D1 + R2, and the v2 Node + Postgres Storage API are in development. The existing v1 Next.js/Supabase editor remains a private single-user tool without account authentication. Do not expose that editor/API publicly.
+PHP + SQLite and Cloudflare Workers + D1 + R2 support the core authenticated capture/editor workflow locally; additional API and operational parity remain in progress. The v2 Node + Postgres target is planned. The existing v1 Next.js/Supabase editor remains a private single-user tool without account authentication. Do not expose that editor/API publicly.
 
-MCP servers, WebMCP registration, passkey accounts and automatic GitHub Pages publishing are planned v2 integrations. Current exported HTML can be hosted as a static file. Target-specific documentation distinguishes current source builds from planned deployment paths.
+MCP servers, WebMCP registration, member-management screens and automatic GitHub Pages publishing are planned v2 integrations. Current exported HTML can be hosted as a static file. Target-specific documentation distinguishes locally verified workflows from owner-provisioned deployments.
 
 Competitor prices on the landing were checked against public pricing pages; prices change and should be re-checked before quoting.

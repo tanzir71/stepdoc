@@ -40,7 +40,7 @@ const vite = join(
   'bin/vite.js',
 )
 const built =
-  target === 'php'
+  target === 'php' || target === 'worker'
     ? await run([vite, 'build'], new URL('../../apps/app/', import.meta.url))
     : 0
 process.exitCode =

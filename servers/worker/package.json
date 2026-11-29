@@ -8,11 +8,12 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "build": "node scripts/build.mjs",
-    "test": "vitest run && pnpm --filter @stepdoc/contract test:worker",
+    "test": "vitest run && pnpm --filter @stepdoc/contract test:worker && pnpm --filter @stepdoc/contract test:worker:extension",
     "admin": "tsx scripts/admin.ts",
     "db:migrate": "wrangler d1 migrations apply stepdoc --local"
   },
   "dependencies": {
+    "@simplewebauthn/server": "14.1.0",
     "@stepdoc/schema": "workspace:*",
     "@stepdoc/storage": "workspace:*",
     "hono": "4.13.23",

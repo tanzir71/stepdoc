@@ -6,7 +6,7 @@ import {
 } from '@playwright/test'
 import { HttpAdapter } from '@stepdoc/storage/http'
 import { guideSchema } from '@stepdoc/schema'
-import { authFixture, type AuthFixture } from './auth-fixture'
+import { phpAuthFixture as authFixture, type PhpAuthFixture as AuthFixture } from './auth-fixture'
 import { authBrowser } from './auth-browser'
 import { phpFixture } from './php-fixture'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'

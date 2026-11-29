@@ -36,18 +36,17 @@
       <p class="eyebrow">StepDoc documentation</p>
       <h1>Run it on storage you own.</h1>
       <p class="docs-lead">
-        Start with the working browser-only extension. Keep guides local,
-        then export them or pair a compatible server. The v2 server targets
-        and integrations are still being built; their status is listed
-        below.
+        Start with the working browser-only extension. Keep guides local, then
+        export them or pair a compatible server. The v2 server targets and
+        integrations are still being built; their status is listed below.
       </p>
       <section id="browser">
         <h2>Install in this browser</h2>
         <p>
-          Download a compiled extension. No Node.js, build tools or backend
-          are needed to use it. Chrome and Edge use a side panel; Firefox
-          uses a popup and full-tab editor. These are unsigned builds; store
-          listings are not available yet.
+          Download a compiled extension. No Node.js, build tools or backend are
+          needed to use it. Chrome and Edge use a side panel; Firefox uses a
+          popup and full-tab editor. These are unsigned builds; store listings
+          are not available yet.
         </p>
         <ul>
           <li>
@@ -82,29 +81,27 @@
         </ul>
         <ol>
           <li>
-            Download the ZIP for your browser and unzip it into a folder.
-            The extracted folder contains <code>manifest.json</code> and the
+            Download the ZIP for your browser and unzip it into a folder. The
+            extracted folder contains <code>manifest.json</code> and the
             compiled app.
           </li>
           <li>
-            In Chrome, open <code>chrome://extensions</code>, turn on
-            Developer mode and choose <strong>Load unpacked</strong>. Select
-            the extracted folder containing <code>manifest.json</code>.
+            In Chrome, open <code>chrome://extensions</code>, turn on Developer
+            mode and choose <strong>Load unpacked</strong>. Select the extracted
+            folder containing <code>manifest.json</code>.
           </li>
           <li>
             Open a web page and the StepDoc side panel. Choose
-            <strong>This browser</strong> and start capture.
-            <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> also starts or
-            stops capture.
+            <strong>This browser</strong> and start capture. <kbd>Alt</kbd> +
+            <kbd>Shift</kbd> + <kbd>S</kbd> also starts or stops capture.
           </li>
           <li>
-            Stop and review the steps, then save to the local editor. Export
-            a PDF with <strong>Print / Save as PDF</strong>, a
-            self-contained HTML file with embedded images and fonts,
-            Markdown, DOCX, a portable <code>.stepdoc</code> bundle,
-            <code>guide.json</code>, Playwright or <code>SKILL.md</code>.
-            These exports run on your device without a backend, including
-            while offline.
+            Stop and review the steps, then save to the local editor. Export a
+            PDF with <strong>Print / Save as PDF</strong>, a self-contained HTML
+            file with embedded images and fonts, Markdown, DOCX, a portable
+            <code>.stepdoc</code> bundle, <code>guide.json</code>, Playwright or
+            <code>SKILL.md</code>. These exports run on your device without a
+            backend, including while offline.
           </li>
         </ol>
         <p>
@@ -137,39 +134,45 @@ pnpm build:extension</code></pre>
         <h2>Self-hosting targets</h2>
         <p>
           StepDoc v2 uses the same static app and Storage API across the
-          following targets. The browser app and private pairing client work
-          today. PHP/Cloudflare/Node Storage API v1 servers, passkey
-          accounts and MCP services are in development; the commands shown
-          on the landing page describe those target deployment paths.
+          following targets. Browser-only mode and the PHP/Cloudflare sign-in,
+          pairing and capture workflows have automated local coverage. The Node
+          v2 target, collaboration and MCP services remain in development. Live
+          host provisioning is separate from these checks.
         </p>
         <div class="docs-targets">
           <article id="php">
             <h3>Shared hosting — PHP + SQLite</h3>
             <p>
-              Planned target: PHP 8.1+, a static app and a front controller.
-              Keep the SQLite database and blob storage outside
-              <code>public_html</code>. The installer and
-              <code>stepdoc-php.zip</code> will ship with the PHP milestone;
-              the archive is not available yet.
+              PHP 8.1+, the static app and a front controller support sign-in,
+              pairing, captures and private backups. Keep SQLite and blobs
+              outside <code>public_html</code>. Build the local installer
+              archive with <code>pnpm build:php</code>; remaining API and
+              operational checks are tracked in the repository.
             </p>
           </article>
           <article id="cloudflare">
             <h3>Cloudflare — Workers + D1 + R2</h3>
             <p>
-              Planned target: a Worker serves the same API, with D1 metadata
-              and R2 images. Local Wrangler verification and a deployment
-              configuration are part of the Cloudflare milestone. The v2
-              Worker is not available to deploy yet.
+              The Worker serves the app, D1 guide/history storage and private R2
+              images. Passkey/recovery/optional-email sign-in, extension pairing
+              and large capture uploads run against actual local bindings.
+              First-owner setup works without email. Production resources and
+              secrets are configured separately; no live deployment is part of
+              the local checks.
             </p>
+            <a
+              href="https://github.com/tanzir71/stepdoc/tree/main/servers/worker#readme"
+              >Cloudflare setup and local verification</a
+            >
           </article>
           <article id="node">
             <h3>Node + Postgres</h3>
             <p>
-              The existing v1 Next.js/Supabase app remains in the
-              repository. The v2 target will serve the static app and
-              Storage API v1. Keep the v1 editor/API private; it is a
-              single-user internal tool without account authentication. Read
-              the repository setup instructions before running it.
+              The existing v1 Next.js/Supabase app remains in the repository.
+              The v2 target will serve the static app and Storage API v1. Keep
+              the v1 editor/API private; it is a single-user internal tool
+              without account authentication. Read the repository setup
+              instructions before running it.
             </p>
             <a href="https://github.com/tanzir71/stepdoc#readme"
               >Repository setup instructions</a
@@ -178,11 +181,11 @@ pnpm build:extension</code></pre>
           <article id="pages">
             <h3>GitHub Pages and static exports</h3>
             <p>
-              The generated HTML guide is self-contained and can be hosted
-              as a static file. Download the example HTML or its JSON,
-              Markdown, Playwright and skill companions below. Automated
-              repository publishing and a static guide library are planned
-              in the publishing milestone.
+              The generated HTML guide is self-contained and can be hosted as a
+              static file. Download the example HTML or its JSON, Markdown,
+              Playwright and skill companions below. Automated repository
+              publishing and a static guide library are planned in the
+              publishing milestone.
             </p>
             <p>
               <a href="../demo/">Read the generated guide</a> ·
@@ -198,17 +201,16 @@ pnpm build:extension</code></pre>
         <h2>Guides for people and browser agents</h2>
         <p>
           Current exports include guide@1 JSON, Markdown, Playwright and
-          SKILL.md. Targets carry accessible roles and names, with selectors
-          as fallbacks. Fill steps reference variables or secrets; replay
-          values are supplied at runtime. The generated replay has automated
+          SKILL.md. Targets carry accessible roles and names, with selectors as
+          fallbacks. Fill steps reference variables or secrets; replay values
+          are supplied at runtime. The generated replay has automated
           local-browser coverage. MCP servers and WebMCP registration are
           planned integrations.
         </p>
         <p>
           The Ledgerly screen in the landing and example guide is fictional
-          screenshot content. It is not a live billing application or a
-          claim that the example replay was run against a third-party
-          service.
+          screenshot content. It is not a live billing application or a claim
+          that the example replay was run against a third-party service.
         </p>
         <p>
           <a href="./guide.schema.json">Read the guide@1 JSON Schema</a> ·
@@ -218,8 +220,7 @@ pnpm build:extension</code></pre>
     </main>
     <footer class="site-footer shell">
       <a href="../">StepDoc</a
-      ><a href="https://github.com/tanzir71/stepdoc"
-        >Open source on GitHub</a
+      ><a href="https://github.com/tanzir71/stepdoc">Open source on GitHub</a
       ><a href="https://tanziro.com">Built by tanziro.com</a>
     </footer>
   </body>

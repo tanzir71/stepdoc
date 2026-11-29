@@ -1,6 +1,8 @@
 import { apiScopeSchema } from '@stepdoc/schema/storage-api'
 import type { Bindings, Principal } from './types'
 import { ApiError, extensionOrigin, textHash } from './util'
+import { constrain } from './roles'
+import type { Member } from './types'
 
 export async function allowsOrigin(env: Bindings, origin: string) {
   if (!extensionOrigin(origin)) return false
@@ -19,15 +21,17 @@ export async function authenticate(
   if (!authorization || !/^Bearer sd_[A-Za-z0-9_-]{43}$/.test(authorization))
     throw new ApiError('unauthorized', 401)
   const row = await env.DB.prepare(
-    'SELECT id,workspace_id,scopes,extension_id,last_seen_at FROM tokens WHERE token_hash=? AND revoked_at IS NULL',
+    'SELECT id,workspace_id,kind,scopes,extension_id,last_seen_at,created_by FROM tokens WHERE token_hash=? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)',
   )
-    .bind(await textHash(authorization.slice(7)))
+    .bind(await textHash(authorization.slice(7)), Math.floor(Date.now() / 1000))
     .first<{
       id: string
       workspace_id: string
       scopes: string
       extension_id: string | null
       last_seen_at: string | null
+      kind: 'token' | 'extension'
+      created_by: string | null
     }>()
   if (!row) throw new ApiError('unauthorized', 401)
   const origin = request.headers.get('origin')
@@ -45,6 +49,15 @@ export async function authenticate(
   } catch {
     throw new ApiError('unauthorized', 401)
   }
+  if (row.created_by) {
+    const member = await env.DB.prepare(
+      'SELECT role FROM members WHERE id=? AND workspace_id=?',
+    )
+      .bind(row.created_by, row.workspace_id)
+      .first<Pick<Member, 'role'>>()
+    if (!member) throw new ApiError('unauthorized', 401)
+    scopes = constrain(scopes, member.role)
+  }
   const now = new Date().toISOString()
   if (!row.last_seen_at || Date.parse(row.last_seen_at) <= Date.now() - 60_000)
     await env.DB.prepare(
@@ -57,6 +70,8 @@ export async function authenticate(
     workspace_id: row.workspace_id,
     scopes,
     extension_id: row.extension_id,
+    kind: row.kind,
+    created_by: row.created_by,
   }
 }
 export function requireScope(

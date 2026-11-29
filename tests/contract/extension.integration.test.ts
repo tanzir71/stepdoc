@@ -15,10 +15,16 @@ import {
 import { phpFixture } from './php-fixture'
 import { extensionWorker } from '../../apps/extension/scripts/extension-worker.mjs'
 import { smtpFixture } from './smtp-fixture'
+import { mailBindingFixture } from './mail-binding-fixture'
+import type { workerFixture } from './worker-fixture'
 
-let fixture: Awaited<ReturnType<typeof phpFixture>>
+let fixture:
+  | Awaited<ReturnType<typeof phpFixture>>
+  | Awaited<ReturnType<typeof workerFixture>>
 let context: BrowserContext | undefined
-let smtp: Awaited<ReturnType<typeof smtpFixture>>
+let smtp:
+  | Awaited<ReturnType<typeof smtpFixture>>
+  | Awaited<ReturnType<typeof mailBindingFixture>>
 const ownerEmail = 'owner@native-fixture.test'
 interface FixtureBrowserApi {
   storage: { local: { get(keys: string[]): Promise<Record<string, unknown>> } }
@@ -31,6 +37,18 @@ interface FixtureBrowserApi {
   windows: { update(id: number, options: object): Promise<unknown> }
 }
 beforeAll(async () => {
+  if (process.env.STEPDOC_CONTRACT_TARGET === 'worker') {
+    const { workerFixture } = await import('./worker-fixture')
+    const mail = await mailBindingFixture()
+    smtp = mail
+    fixture = await workerFixture({
+      hostname: 'localhost',
+      mail,
+      maxUploadBytes: 16 * 1024 * 1024,
+    })
+    await fixture.member(ownerEmail, 'owner', 'Native owner')
+    return
+  }
   smtp = await smtpFixture()
   fixture = await phpFixture({
     hostname: 'localhost',
@@ -45,7 +63,7 @@ afterAll(async () => {
   await smtp?.close()
 })
 
-it('pairs the real extension to PHP, saves a large masked capture with scoped uploads, reopens and revokes its connection', async () => {
+it('pairs the real extension to the target, saves a large masked capture with scoped uploads, reopens and revokes its connection', async () => {
   const dir = fileURLToPath(
     new URL('../../apps/extension/.output/chrome-mv3/', import.meta.url),
   )
@@ -207,7 +225,9 @@ it('pairs the real extension to PHP, saves a large masked capture with scoped up
   expect(device.kind).toBe('extension')
   expect(device.scopes).toEqual(['capture:write', 'guides:read'])
   expect(
-    fixture.inspect(`SELECT extension_id FROM tokens WHERE id='${device.id}'`),
+    await fixture.inspect(
+      `SELECT extension_id FROM tokens WHERE id='${device.id}'`,
+    ),
   ).toEqual([{ extension_id: origin }])
   await panel.reload()
   await browserExpect(
@@ -397,7 +417,7 @@ it('pairs the real extension to PHP, saves a large masked capture with scoped up
   // Prove actual worker transfers at the PHP storage boundary: every committed
   // image key must come from this paired device's multipart staging audit.
   expect(
-    fixture.inspect(
+    await fixture.inspect(
       `SELECT COUNT(*) AS n FROM audit_log WHERE action='capture.blob' AND member_id='token:${device.id}' AND subject IN (SELECT key FROM blobs WHERE guide_id='${id}')`,
     ),
   ).toEqual([{ n: 12 }])
@@ -420,7 +440,7 @@ it('pairs the real extension to PHP, saves a large masked capture with scoped up
     ).toBe(retained.hashes[index])
   }
   expect(
-    fixture.inspect(
+    await fixture.inspect(
       `SELECT COUNT(*) AS n FROM guide_versions WHERE guide_id='${id}'`,
     ),
   ).toEqual([{ n: 1 }])

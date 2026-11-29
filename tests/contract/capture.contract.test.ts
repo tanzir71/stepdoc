@@ -287,7 +287,7 @@ describe('Storage API v1 capture ingestion', () => {
       'not_found',
     )
   })
-  it('serializes racing commits across PHP processes and returns a newer editor version unchanged on retry', async () => {
+  it('serializes racing commits across independent writers and returns a newer editor version unchanged on retry', async () => {
     const input = capture('capture-race')
     const replies = await Promise.all([
       request('sessions', 'POST', input),

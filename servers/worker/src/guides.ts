@@ -8,6 +8,7 @@ import {
 import type { GuideQuery } from '@stepdoc/storage/adapter'
 import type { Bindings, Principal } from './types'
 import { ApiError, MAX_JSON_BYTES, newId, textHash } from './util'
+import { actor } from './auth-state'
 
 interface GuideRow {
   doc_json: string
@@ -82,41 +83,58 @@ export async function createGuide(
     throw new ApiError('forbidden', 403)
   guide.version = 1
   guide.updatedAt = new Date().toISOString()
-  const p = projection(guide)
   try {
-    await env.DB.batch([
-      env.DB.prepare(
-        'INSERT INTO guides(workspace_id,id,slug,title,status,collection_id,version,doc_json,updated_at,created_at,write_id,updated_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
-      ).bind(
-        principal.workspace_id,
-        guide.id,
-        guide.id,
-        guide.title,
-        guide.status,
-        guide.collectionId ?? null,
-        1,
-        encode(guide),
-        guide.updatedAt,
-        guide.createdAt,
-        newId(),
-        `token:${principal.id}`,
-      ),
-      env.DB.prepare('INSERT INTO guide_search VALUES(?,?,?,?,?,?,?,?,?)').bind(
-        principal.workspace_id,
-        guide.id,
-        p.json,
-        p.search,
-        p.review,
-        p.verification,
-        guide.updatedAt,
-        guide.status,
-        guide.collectionId ?? null,
-      ),
-    ])
+    await env.DB.batch(creationStatements(env, principal, guide, newId()))
   } catch (error) {
     databaseError(error)
   }
   return guide
+}
+/** Shared transactional guide/history/audit/projection creation for captures. */
+export function creationStatements(
+  env: Bindings,
+  principal: Principal,
+  guide: Guide,
+  writeId: string,
+  guard = '1',
+  args: (string | number | null)[] = [],
+) {
+  const p = projection(guide)
+  return [
+    env.DB.prepare(
+      `INSERT INTO guides(workspace_id,id,slug,title,status,collection_id,version,doc_json,updated_at,created_at,write_id,updated_by) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE ${guard}`,
+    ).bind(
+      principal.workspace_id,
+      guide.id,
+      guide.id,
+      guide.title,
+      guide.status,
+      guide.collectionId ?? null,
+      1,
+      encode(guide),
+      guide.updatedAt,
+      guide.createdAt,
+      writeId,
+      actor(principal),
+      ...args,
+    ),
+    env.DB.prepare(
+      'INSERT INTO guide_search SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM guides WHERE workspace_id=? AND id=? AND write_id=?)',
+    ).bind(
+      principal.workspace_id,
+      guide.id,
+      p.json,
+      p.search,
+      p.review,
+      p.verification,
+      guide.updatedAt,
+      guide.status,
+      guide.collectionId ?? null,
+      principal.workspace_id,
+      guide.id,
+      writeId,
+    ),
+  ]
 }
 export async function saveGuide(
   env: Bindings,
@@ -159,7 +177,7 @@ export async function saveGuide(
         encode(guide),
         guide.updatedAt,
         writeId,
-        `token:${principal.id}`,
+        actor(principal),
         principal.workspace_id,
         id,
         expected,
@@ -202,7 +220,7 @@ export async function deleteGuide(
   )
     .bind(
       new Date().toISOString(),
-      `token:${principal.id}`,
+      actor(principal),
       principal.workspace_id,
       id,
     )

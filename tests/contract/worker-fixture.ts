@@ -13,9 +13,16 @@ const workerRoot = join(root, 'servers/worker')
 // Both production Worker isolates share one native D1/R2 binding owner, as on
 // Cloudflare. Separate Miniflare processes opening the same SQLite file do not
 // provide that topology. A separate CLI fixture proves process persistence.
-export async function workerFixture(options: { maxUploadBytes?: number } = {}) {
+export async function workerFixture(
+  options: {
+    maxUploadBytes?: number
+    hostname?: 'localhost'
+    mail?: { url: string; key: string }
+  } = {},
+) {
   await mkdir(join(root, 'test-results'), { recursive: true })
   const dataDir = await mkdtemp(join(root, 'test-results/worker-native-'))
+  console.log('Preparing native Cloudflare fixture')
   const bundle = join(dataDir, 'worker.mjs')
   execFileSync(
     process.execPath,
@@ -40,6 +47,10 @@ export async function workerFixture(options: { maxUploadBytes?: number } = {}) {
       STEPDOC_API_PATH: apiPath,
       STEPDOC_MAX_UPLOAD_BYTES: String(maxUploadBytes),
       STEPDOC_PAGE_SIZE: '3',
+      STEPDOC_AUTH_KEY: [...crypto.getRandomValues(new Uint8Array(32))]
+        .map((n) => n.toString(16).padStart(2, '0'))
+        .join(''),
+      ...(options.mail ? { STEPDOC_MAIL_FROM: 'stepdoc@fixture.test' } : {}),
     },
     d1_databases: [
       {
@@ -50,12 +61,54 @@ export async function workerFixture(options: { maxUploadBytes?: number } = {}) {
       },
     ],
     r2_buckets: [{ binding: 'BLOBS', bucket_name: 'stepdoc-private' }],
+    assets: {
+      directory: join(root, 'apps/app/dist'),
+      binding: 'ASSETS',
+      run_worker_first: true as const,
+    },
+    ...(options.mail
+      ? {
+          services: [
+            {
+              binding: 'EMAIL',
+              service: 'stepdoc-test-mail',
+              entrypoint: 'Mail',
+            },
+          ],
+        }
+      : {}),
+  }
+  const mainConfig = {
+    ...base,
+    name: 'stepdoc-contract-main',
+    vars: { ...base.vars },
+  }
+  const peerConfig = {
+    ...base,
+    name: 'stepdoc-contract-peer',
+    vars: { ...base.vars },
   }
   const configuration = {
     root: workerRoot,
     workers: [
-      { config: { ...base, name: 'stepdoc-contract-main' } },
-      { config: { ...base, name: 'stepdoc-contract-peer' } },
+      { config: mainConfig },
+      { config: peerConfig },
+      ...(options.mail
+        ? [
+            {
+              config: {
+                name: 'stepdoc-test-mail',
+                main: join(root, 'tests/contract/mail-worker.mjs'),
+                compatibility_date: '2026-11-28',
+                vars: {
+                  MAIL_URL: options.mail.url,
+                  MAIL_KEY: options.mail.key,
+                },
+                observability: { enabled: false },
+              },
+            },
+          ]
+        : []),
     ],
   }
   const harness = createTestHarness(configuration)
@@ -85,10 +138,11 @@ export async function workerFixture(options: { maxUploadBytes?: number } = {}) {
             }),
           },
         )
-        outgoing.writeHead(
-          response.status,
-          Object.fromEntries(response.headers),
-        )
+        const outgoingHeaders: Record<string, string | string[]> =
+          Object.fromEntries(response.headers)
+        const cookies = response.headers.getSetCookie()
+        if (cookies.length) outgoingHeaders['set-cookie'] = cookies
+        outgoing.writeHead(response.status, outgoingHeaders)
         const reader = response.body?.getReader()
         if (reader)
           for (;;) {
@@ -108,7 +162,7 @@ export async function workerFixture(options: { maxUploadBytes?: number } = {}) {
     const address = server.address()
     if (!address || typeof address === 'string')
       throw new Error('Missing HTTP port')
-    return `http://127.0.0.1:${address.port}`
+    return `http://${options.hostname ?? '127.0.0.1'}:${address.port}`
   }
   async function close() {
     try {
@@ -125,12 +179,15 @@ export async function workerFixture(options: { maxUploadBytes?: number } = {}) {
   }
   try {
     await harness.listen()
+    console.log('Native Cloudflare bindings started')
     const origin = await listen(mainServer)
     const peerOrigin = await listen(peerServer)
-    base.vars.STEPDOC_ORIGIN = origin
+    mainConfig.vars.STEPDOC_ORIGIN = origin
+    peerConfig.vars.STEPDOC_ORIGIN = peerOrigin
     await harness.update(configuration)
     const worker = harness.getWorker<Bindings>()
     await worker.applyD1Migrations('DB')
+    console.log('Native D1 migrations applied')
     let env = await worker.getEnv()
     const workspace = await admin(env.DB, 'workspace:create', {
       name: 'Contract workspace A',
@@ -181,6 +238,36 @@ export async function workerFixture(options: { maxUploadBytes?: number } = {}) {
       extension,
       extensionOrigin,
       maxUploadBytes,
+      member: async (
+        email: string,
+        role: 'owner' | 'editor' | 'viewer',
+        name = 'Contract member',
+      ) => {
+        const result = await admin(
+          env.DB,
+          'member:create',
+          { workspaceId, email, role, name },
+          env,
+        )
+        if (typeof result.id !== 'string')
+          throw new Error('Missing local member')
+        return { id: result.id, email, name, role }
+      },
+      firstOwner: async (email: string, name = 'First owner') => {
+        const result = await admin(
+          env.DB,
+          'owner:create',
+          { workspaceId, email, name },
+          env,
+        )
+        if (
+          typeof result.id !== 'string' ||
+          !('recoveryCode' in result) ||
+          typeof result.recoveryCode !== 'string'
+        )
+          throw new Error('Missing private first-owner credential')
+        return { id: result.id, email, recoveryCode: result.recoveryCode }
+      },
       issue: (scopes: string[]) => issue(workspaceId, scopes),
       revoke: (id: string) => admin(env.DB, 'token:revoke', { id }),
       inspect: async (sql: string, ...args: (string | number | null)[]) =>

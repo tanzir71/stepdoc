@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@stepdoc/core": "workspace:*",
+    "@stepdoc/publish": "workspace:*",
     "@stepdoc/schema": "workspace:*",
     "@stepdoc/storage": "workspace:*",
     "@stepdoc/ui": "workspace:*",

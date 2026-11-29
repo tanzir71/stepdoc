@@ -104,6 +104,21 @@
             backend, including while offline.
           </li>
         </ol>
+        <p id="documentation-sites">
+          To share a read-only library, open
+          <strong>Export &amp; publish</strong> and expand
+          <strong>Documentation site ZIP</strong>. Include the current guide,
+          its collection or all guides, then download and extract the ZIP. Open
+          <code>index.html</code> offline or copy the extracted files to a
+          static host. Search, human/text/code views, images, fonts and agent
+          files are included. Open redactions block the download; an optional
+          final public directory URL adds canonical links and a sitemap.
+          Downloading does not deploy the site.
+          <a
+            href="https://github.com/tanzir71/stepdoc/blob/main/docs/v2/OFFLINE_SITES.md"
+            >Documentation site details and limits</a
+          >.
+        </p>
         <p>
           For Edge, load the extracted Edge folder from
           <code>edge://extensions</code>. For Firefox, load the compiled
@@ -186,9 +201,10 @@ pnpm build:extension</code></pre>
             <p>
               The generated HTML guide is self-contained and can be hosted as a
               static file. Download the example HTML or its JSON, Markdown,
-              Playwright and skill companions below. Automated repository
-              publishing and a static guide library are planned in the
-              publishing milestone.
+              Playwright and skill companions below. The editor also downloads a
+              complete documentation-site ZIP with a searchable library and
+              human/agent views. Automated repository publishing remains later
+              work; uploading the extracted files is separate from downloading.
             </p>
             <p>
               <a href="../demo/">Read the generated guide</a> ·
@@ -202,9 +218,23 @@ pnpm build:extension</code></pre>
       </section>
       <section id="ai">
         <h2>Optional AI cleanup</h2>
-        <p>AI is off by default. On your PHP, Cloudflare or Node server, an owner can configure an encrypted provider key, select a model and explicitly enable suggestions in Settings → AI providers.</p>
-        <p>The hosted editor and paired extension send redacted step text only after you request suggestions. Review and select changes before applying them. Screenshots, typed values and replay locators are excluded. Browser-only capture, local cleanup and exports keep working offline.</p>
-        <p><a href="https://github.com/tanzir71/stepdoc/blob/main/docs/v2/AI.md">Provider setup, privacy and local verification</a></p>
+        <p>
+          AI is off by default. On your PHP, Cloudflare or Node server, an owner
+          can configure an encrypted provider key, select a model and explicitly
+          enable suggestions in Settings → AI providers.
+        </p>
+        <p>
+          The hosted editor and paired extension send redacted step text only
+          after you request suggestions. Review and select changes before
+          applying them. Screenshots, typed values and replay locators are
+          excluded. Browser-only capture, local cleanup and exports keep working
+          offline.
+        </p>
+        <p>
+          <a href="https://github.com/tanzir71/stepdoc/blob/main/docs/v2/AI.md"
+            >Provider setup, privacy and local verification</a
+          >
+        </p>
       </section>
       <section id="agents">
         <h2>Guides for people and browser agents</h2>

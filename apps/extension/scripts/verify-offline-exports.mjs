@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { chromium, expect } from '@playwright/test'
 import { extensionWorker } from './extension-worker.mjs'
 import { packageExtensions, verifyDistribution } from './package.mjs'
@@ -208,6 +209,51 @@ try {
       .includes('Offline extension exports'),
   )
 
+  await page.locator('[data-sd="site-options-open"]').click()
+  const sitePending = page.waitForEvent('download')
+  await page.locator('[data-sd="site-download"]').click()
+  const siteDownload = await sitePending
+  const siteBytes = await readFile(await siteDownload.path())
+  const siteFiles = unzipSync(siteBytes)
+  const siteIndex = JSON.parse(strFromU8(siteFiles['guides/index.json']))
+  assert.equal(siteIndex.length, 1)
+  const siteGuide = JSON.parse(strFromU8(siteFiles[siteIndex[0].json]))
+  assert(siteGuide.steps.every((step) => !step.screenshot?.original))
+  assert(siteFiles['llms.txt'] && siteFiles['robots.txt'])
+  assert(!siteFiles['sitemap.xml'], 'No canonical URL was supplied')
+  const siteRoot = join(artifacts, 'site')
+  for (const [path, bytes] of Object.entries(siteFiles)) {
+    assert(
+      !path.startsWith('/') &&
+        !path.includes('\\') &&
+        !path.split('/').includes('..'),
+    )
+    const target = join(siteRoot, path)
+    await mkdir(join(target, '..'), { recursive: true })
+    await writeFile(target, bytes)
+  }
+  await writeFile(join(artifacts, 'stepdoc-site.zip'), siteBytes)
+  const sitePage = await context.newPage()
+  sitePage.on('pageerror', () => failures.push('Site rendering error'))
+  await sitePage.goto(pathToFileURL(join(siteRoot, 'index.html')).href)
+  await expect(
+    sitePage.getByRole('heading', { name: 'StepDoc guides', exact: true }),
+  ).toBeVisible()
+  await sitePage.locator('[data-sd="site-guide-open"]').click()
+  await expect(sitePage.locator('h1')).toHaveText('Offline extension exports')
+  await sitePage.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all([...document.images].map((image) => image.decode()))
+  })
+  await sitePage.locator('[data-sd="site-view-text"]').click()
+  await expect(sitePage.locator('figure').first()).toBeHidden()
+  await sitePage.locator('[data-sd="site-view-json"]').click()
+  await expect(sitePage.locator('#guide-json')).toBeVisible()
+  await sitePage.close()
+  console.log(
+    'Offline packaged-extension documentation site verified: extracted file views, embedded assets and agent companions',
+  )
+
   // Replace only the native printer UI. The product still builds/loads its real
   // print iframe, embedded fonts/images and calls that iframe's print() method.
   await page.evaluate(() => {
@@ -289,13 +335,11 @@ try {
   )
   await writeFile(join(artifacts, 'workspace.stepdoc'), workspaceBytes)
   await page.goto(extensionOrigin + '/app.html')
-  await page
-    .locator('[data-sd="library-import-file"]')
-    .setInputFiles({
-      name: 'workspace.stepdoc',
-      mimeType: 'application/vnd.stepdoc+zip',
-      buffer: workspaceBytes,
-    })
+  await page.locator('[data-sd="library-import-file"]').setInputFiles({
+    name: 'workspace.stepdoc',
+    mimeType: 'application/vnd.stepdoc+zip',
+    buffer: workspaceBytes,
+  })
   await expect(
     page
       .getByRole('status')
@@ -312,7 +356,7 @@ try {
   assert.deepEqual(external, [], 'Offline export attempted a network request')
   assert.deepEqual(failures, [], 'Offline export runtime failed')
   console.log(
-    `Compiled ZIP offline exports passed: PDF via native Print/Save as PDF, HTML, Markdown, DOCX, .stepdoc, guide.json, Playwright and SKILL.md; workspace backup/restore; embedded fonts/images; zero backend/network requests. Artifacts: ${artifacts}`,
+    `Compiled ZIP offline exports passed: documentation site ZIP, PDF via native Print/Save as PDF, HTML, Markdown, DOCX, .stepdoc, guide.json, Playwright and SKILL.md; workspace backup/restore; embedded fonts/images; zero backend/network requests. Artifacts: ${artifacts}`,
   )
 } finally {
   await context?.close()

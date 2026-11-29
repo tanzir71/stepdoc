@@ -1,5 +1,13 @@
 # Browser SPA
 
+Day 6 adds [documentation site ZIPs](../../docs/v2/OFFLINE_SITES.md) through
+**Export & publish → Documentation site ZIP**. Generate one guide, its collection
+or the library with client-redacted images, local fonts, human/text/code views,
+search and agent companions. `?site=guide|collection|library` retains the export
+scope; generated guide pages use `?view=guide|text|json|md|playwright`. No publishing
+account or backend is needed for browser/extension generation. Hosted mode reads
+its existing private storage API; no endpoint or guide schema changed.
+
 The extension builds this same source as its private `app.html` page. Native
 extension links encode the logical route in `?route=...`, preserving reloads,
 new tabs, copied URLs, back/forward and dirty-edit guards without a server rewrite.

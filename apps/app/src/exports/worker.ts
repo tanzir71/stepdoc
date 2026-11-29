@@ -18,9 +18,16 @@ import {
   importWorkspace,
 } from '@stepdoc/core/export/workspace'
 import type { ExportFormat } from './model'
+import {
+  buildSite,
+  SiteExportError,
+  type SiteGuide,
+  type SiteOptions,
+} from '@stepdoc/publish'
 
 declare const self: DedicatedWorkerGlobalScope
 export type ExportRequest =
+  | { type: 'site'; guides: SiteGuide[]; options: SiteOptions }
   | { type: 'parse'; bytes: Uint8Array }
   | { type: 'parse-portable'; bytes: Uint8Array }
   | { type: 'workspace'; bundles: Uint8Array[] }
@@ -148,7 +155,20 @@ if (
   self.onmessage = (event: MessageEvent<ExportRequest>) => {
     void (async () => {
       try {
-        if (event.data.type === 'workspace') {
+        if (event.data.type === 'site') {
+          const result = await buildSite(event.data.guides, event.data.options)
+          const bytes = result.zip()
+          self.postMessage(
+            {
+              result: {
+                name: 'stepdoc-site.zip',
+                mime: 'application/zip',
+                bytes,
+              },
+            },
+            [bytes.buffer],
+          )
+        } else if (event.data.type === 'workspace') {
           const bytes = await exportWorkspace(event.data.bundles)
           self.postMessage(
             {
@@ -191,7 +211,10 @@ if (
         }
       } catch (error) {
         self.postMessage({
-          error: error instanceof ArchiveError ? error.code : 'export_failed',
+          error:
+            error instanceof SiteExportError || error instanceof ArchiveError
+              ? error.code
+              : 'export_failed',
         })
       }
     })()

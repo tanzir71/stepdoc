@@ -1,6 +1,13 @@
 import type { Guide } from '@stepdoc/schema'
 import type { StorageAdapter } from '@stepdoc/storage'
 import {
+  assertSiteRedactions,
+  SITE_LIMITS,
+  SiteExportError,
+  type SiteGuide,
+} from '@stepdoc/publish'
+import { loadSiteAssets } from '@stepdoc/publish/browser-assets'
+import {
   ARCHIVE_LIMITS,
   ArchiveError,
   type GuideAssets,
@@ -70,6 +77,12 @@ function runWorker<T>(
     ) => {
       close()
       if (event.data.result) resolve(event.data.result)
+      else if (
+        event.data.error === 'redaction_open' ||
+        event.data.error === 'site_limit' ||
+        event.data.error === 'invalid_site'
+      )
+        reject(new SiteExportError(event.data.error))
       else reject(new Error('export_failed'))
     }
     worker.onerror = () => {
@@ -81,10 +94,16 @@ function runWorker<T>(
         ? [request.bytes.buffer as ArrayBuffer]
         : request.type === 'workspace'
           ? request.bundles.map((bytes) => bytes.buffer as ArrayBuffer)
-          : (Object.values(request.assets).flatMap((asset) => [
-              asset.rendered.data.buffer,
-              ...(asset.original ? [asset.original.data.buffer] : []),
-            ]) as ArrayBuffer[])
+          : request.type === 'site'
+            ? request.guides.flatMap(({ assets }) =>
+                Object.values(assets).map(
+                  (asset) => asset.rendered.data.buffer as ArrayBuffer,
+                ),
+              )
+            : (Object.values(request.assets).flatMap((asset) => [
+                asset.rendered.data.buffer,
+                ...(asset.original ? [asset.original.data.buffer] : []),
+              ]) as ArrayBuffer[])
     try {
       worker.postMessage(request, [...new Set(transfer)])
     } catch {
@@ -180,6 +199,87 @@ export async function prepareDownload(
     { type: 'build', ...captures, formats, fonts: localFonts },
     signal,
   )
+}
+export type SiteScope = 'guide' | 'collection' | 'library'
+/** Snapshot selected current records, flatten in the client, then check the snapshot again. */
+export async function prepareSite(
+  adapter: StorageAdapter,
+  source: Guide,
+  options: { title: string; baseUrl?: string; scope: SiteScope },
+  signal: AbortSignal,
+): Promise<DownloadFile> {
+  const list = async () => {
+    if (options.scope === 'guide') return [source.id]
+    const result: string[] = []
+    const cursors = new Set<string>()
+    let cursor: string | undefined
+    do {
+      signal.throwIfAborted()
+      const page = await adapter.listGuides({
+        ...(options.scope === 'collection'
+          ? { collection: source.collectionId ?? null }
+          : {}),
+        cursor,
+      })
+      for (const guide of page.items)
+        if (guide.status !== 'archived') result.push(guide.id)
+      if (
+        result.length > SITE_LIMITS.guides ||
+        cursors.size > SITE_LIMITS.guides
+      )
+        throw new SiteExportError('site_limit')
+      cursor = page.nextCursor ?? undefined
+      if (cursor && cursors.has(cursor))
+        throw new SiteExportError('source_changed')
+      if (cursor) cursors.add(cursor)
+    } while (cursor)
+    if (new Set(result).size !== result.length)
+      throw new SiteExportError('source_changed')
+    return result.sort()
+  }
+  const ids = await list()
+  const records: Guide[] = []
+  for (const id of ids) {
+    signal.throwIfAborted()
+    const guide = await adapter.getGuide(id)
+    if (id === source.id && JSON.stringify(guide) !== JSON.stringify(source))
+      throw new SiteExportError('source_changed')
+    assertSiteRedactions(guide)
+    records.push(guide)
+  }
+  const guides: SiteGuide[] = []
+  let bytes = 0
+  for (const guide of records) {
+    signal.throwIfAborted()
+    const item = await collectAssets(adapter, guide, false, signal)
+    bytes += Object.values(item.assets).reduce(
+      (total, asset) => total + asset.rendered.data.length,
+      0,
+    )
+    if (bytes > ARCHIVE_LIMITS.bytes) throw new SiteExportError('site_limit')
+    guides.push(item)
+  }
+  signal.throwIfAborted()
+  const assets = await loadSiteAssets()
+  const file = await runWorker<DownloadFile>(
+    {
+      type: 'site',
+      guides,
+      options: { title: options.title, baseUrl: options.baseUrl, assets },
+    },
+    signal,
+  )
+  if (JSON.stringify(ids) !== JSON.stringify(await list()))
+    throw new SiteExportError('source_changed')
+  for (const guide of records) {
+    signal.throwIfAborted()
+    if (
+      JSON.stringify(guide) !== JSON.stringify(await adapter.getGuide(guide.id))
+    )
+      throw new SiteExportError('source_changed')
+  }
+  signal.throwIfAborted()
+  return file
 }
 export async function parseBundle(
   file: Blob,

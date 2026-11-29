@@ -7,7 +7,14 @@ import { getStorage } from '../repository'
 import { navigate } from '../navigation'
 import { absoluteAppHref, routeLocation } from '../app-url'
 import { formats, selectedFormats, exportUrl, type ExportFormat } from './model'
-import { download, prepareDownload, printDocument } from './client'
+import {
+  download,
+  prepareDownload,
+  prepareSite,
+  printDocument,
+  type SiteScope,
+} from './client'
+import { SiteExportError } from '@stepdoc/publish'
 import './styles.css'
 
 export function ExportDialog({
@@ -25,9 +32,23 @@ export function ExportDialog({
   const [busy, setBusy] = useState(false)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  const [siteTitle, setSiteTitle] = useState('StepDoc guides')
+  const [siteBase, setSiteBase] = useState('')
   const announce = useActivity()
   const selected = selectedFormats(search)
   const downloads = selected.filter((format) => format !== 'pdf')
+  const siteQuery = new URLSearchParams(search)
+  const scopeValue = siteQuery.get('site')
+  const siteScope: SiteScope =
+    scopeValue === 'collection' || scopeValue === 'library'
+      ? scopeValue
+      : 'guide'
+  const setSite = (scope: SiteScope | null) => {
+    const query = new URLSearchParams(search)
+    if (scope) query.set('site', scope)
+    else query.delete('site')
+    navigate(exportUrl(guide.id, query.toString()), true)
+  }
   const open = guide.steps.reduce(
     (sum, step) =>
       sum + step.redactions.filter((item) => item.status === 'open').length,
@@ -159,6 +180,55 @@ export function ExportDialog({
         }
       })
   }
+  const runSite = () => {
+    if (job.current) return
+    const controller = new AbortController()
+    job.current = controller
+    setBusy(true)
+    setFailed(false)
+    setFeedback(
+      'Checking redactions and preparing the documentation site on this device…',
+    )
+    void (async () => {
+      const file = await prepareSite(
+        await getStorage(),
+        guide,
+        {
+          title: siteTitle,
+          baseUrl: siteBase.trim() || undefined,
+          scope: siteScope,
+        },
+        controller.signal,
+      )
+      if (!controller.signal.aborted) {
+        download(file)
+        message(
+          'Documentation site ZIP downloaded. Extract it and open index.html, or upload its contents to a static host.',
+        )
+      }
+    })()
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted)
+          message(
+            error instanceof SiteExportError && error.code === 'redaction_open'
+              ? 'Site download blocked: review every open redaction and apply all policy masks in the Redact tab, then retry.'
+              : error instanceof SiteExportError &&
+                  error.code === 'source_changed'
+                ? 'A selected guide changed during export. Close this dialog, wait for saving to finish, then retry.'
+                : error instanceof SiteExportError &&
+                    error.code === 'site_limit'
+                  ? 'This site exceeds the download limit. Choose a smaller collection or a single guide.'
+                  : 'The site could not be prepared. Check the site title, public URL and available images, then retry.',
+            true,
+          )
+      })
+      .finally(() => {
+        if (job.current === controller) {
+          job.current = null
+          setBusy(false)
+        }
+      })
+  }
   const hostSet: ExportFormat[] = ['html', 'json', 'markdown']
   return (
     <dialog
@@ -228,6 +298,81 @@ export function ExportDialog({
           aria-label="Sharing and hosting options"
         >
           <h3>Publish</h3>
+          <details
+            className="export-target export-site-target"
+            data-sd="site-options"
+            open={scopeValue !== null}
+            onToggle={(event) => {
+              if (event.currentTarget.open !== (scopeValue !== null))
+                setSite(event.currentTarget.open ? 'guide' : null)
+            }}
+          >
+            <summary data-sd="site-options-open">
+              Documentation site ZIP
+            </summary>
+            <form
+              onSubmit={(event) => {
+                event.preventDefault()
+                runSite()
+              }}
+            >
+              <fieldset disabled={busy}>
+                <legend>Download a read-only site</legend>
+                <label>
+                  Include
+                  <select
+                    data-sd="site-scope"
+                    value={siteScope}
+                    onChange={(event) =>
+                      setSite(event.target.value as SiteScope)
+                    }
+                  >
+                    <option value="guide">This guide</option>
+                    <option value="collection">
+                      This collection (except archived)
+                    </option>
+                    <option value="library">
+                      All guides (except archived)
+                    </option>
+                  </select>
+                </label>
+                <label>
+                  Site title
+                  <input
+                    data-sd="site-title"
+                    required
+                    maxLength={120}
+                    value={siteTitle}
+                    onChange={(event) => setSiteTitle(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Public directory URL (optional)
+                  <input
+                    data-sd="site-base-url"
+                    type="url"
+                    placeholder="https://example.com/docs/"
+                    value={siteBase}
+                    onChange={(event) => setSiteBase(event.target.value)}
+                  />
+                </label>
+                <p>
+                  Human and text views, JSON, Markdown, Playwright and agent
+                  skill files. Images and fonts included. Open redactions block
+                  the download. A public URL adds canonical links and a sitemap.
+                </p>
+                <Button
+                  type="submit"
+                  size="s"
+                  icon="export-download"
+                  data-sd="site-download"
+                  disabled={busy}
+                >
+                  Download site ZIP
+                </Button>
+              </fieldset>
+            </form>
+          </details>
           <section
             className="export-target export-local-target"
             aria-label="Local link"

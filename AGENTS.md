@@ -76,7 +76,7 @@ Agents drive this app through the accessibility tree. Treat these as acceptance 
 
 ## Working style
 
-- Owner update, 2026-11-30: Days 1–5 are delivered. Day 5 adds private BYO-key AI provider settings on PHP/Cloudflare/Node and reviewed suggestions in editor/extension. Use local mocked providers only; do not access the owner's billed AI accounts or make live AI calls. The owner requested smoke tests only and will perform broader testing later; this supersedes the full `pnpm verify` pre-commit requirement and the no-owner-testing rule unless the owner changes that preference. Commit/push directly to `main` without a PR. Ask before Day 6 or another package; neither is authorized. This approval boundary supersedes automatic continuation between packages.
+- Owner update, 2026-11-30: Days 1–6 are delivered. Day 6 adds downloadable offline documentation sites with public redaction/source-change gates and compiled extension 0.2.3 ZIPs. Day 5's optional AI settings/review remain; use local mocked providers only, without accessing billed AI accounts or making live AI calls. The owner requested smoke tests only and will perform broader testing later; this supersedes the full `pnpm verify` pre-commit requirement and the no-owner-testing rule unless the owner changes that preference. Commit/push directly to `main` without a PR. Ask before Day 7 (release qualification/packaging) or another package; neither is authorized. This approval boundary supersedes automatic continuation between packages.
 
 - Follow the loop protocol in CODEX_HANDOFF_V2.md §15: one unit of work per run, verify, record in PROGRESS_V2.md, commit, push `main` directly without a PR.
 - Conventional commits. No `any`, no unexplained `@ts-ignore`.

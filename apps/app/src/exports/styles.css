@@ -144,6 +144,48 @@
 .export-local-target {
   min-height: calc(var(--sd-space-24) + var(--sd-space-2-5));
 }
+.export-site-target > summary {
+  cursor: pointer;
+  font: var(--sd-type-label-m);
+}
+.export-site-target form {
+  margin-top: var(--sd-space-3);
+}
+.export-site-target fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-space-3);
+}
+.export-site-target legend,
+.export-site-target p {
+  font: var(--sd-type-body-s);
+  color: var(--sd-text-secondary);
+  margin: 0 0 var(--sd-space-2);
+}
+.export-site-target label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-space-1);
+  font: var(--sd-type-label-s);
+}
+.export-site-target input,
+.export-site-target select {
+  width: 100%;
+  padding: var(--sd-space-2);
+  border: 1px solid var(--sd-border-strong);
+  border-radius: var(--sd-radius-md);
+  background: var(--sd-bg-surface);
+  color: var(--sd-text-primary);
+  font: var(--sd-type-body-s);
+}
+.export-site-target input:focus-visible,
+.export-site-target select:focus-visible {
+  outline: 2px solid var(--sd-accent-solid);
+  outline-offset: 2px;
+}
 .export-local-actions {
   display: flex;
   gap: var(--sd-space-2);

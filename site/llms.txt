@@ -10,6 +10,7 @@ Guide schema: https://tanzir71.github.io/stepdoc/site/docs/guide.schema.json
 ## Available now
 
 - Compiled unsigned Chrome/Edge/Firefox extension ZIPs with offline exports; install instructions are in the documentation. Store listings are not available yet.
+- Documentation site ZIPs with a searchable collection index, offline human/text/code views, embedded assets and agent companions. Export one guide, its collection or the library; open redactions block download. The optional final public URL enables canonical links and a sitemap. Downloading does not deploy anything.
 - Local library and editor with IndexedDB/OPFS, capture, redaction layers, history, Guide Me and exports.
 - Typed values are never recorded. Fill steps reference variables or secrets; values for replay are supplied at runtime.
 - Redaction happens in the browser before screenshots are stored or uploaded. Servers receive only already-redacted pixels.

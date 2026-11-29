@@ -8,7 +8,9 @@ Use the compiled extension: [Chrome ZIP](site/downloads/stepdoc-chrome.zip), [Ed
 
 The v2 extension includes the full local library and editor, capture, redaction and portable image bundles using IndexedDB/OPFS. Export **PDF** through native **Print / Save as PDF**, self-contained **HTML** with embedded fonts/images, Markdown, DOCX, `.stepdoc`, guide.json, Playwright and SKILL.md. These exports work on-device without a backend, including offline. [Version and SHA-256 metadata](site/downloads/extensions.json) accompanies each compiled ZIP.
 
-The **0.2.2 compiled extension** retains offline exports and capture protections and includes the accessible hosted sign-in shell. When updating an unpacked extension, reload it in the browser's extension manager and refresh the pages you want to capture.
+The **0.2.3 compiled extension** adds [downloadable documentation sites](docs/v2/OFFLINE_SITES.md). In **Export & publish → Documentation site ZIP**, choose one guide, its collection or the library. Extract the ZIP and open `index.html`: human/text/code views, search, local images/fonts and agent files work offline. Open redactions block the download. An optional final public URL adds canonical links and a sitemap.
+
+When updating an unpacked extension, reload it in the browser's extension manager and refresh the pages you want to capture.
 
 Optional [AI cleanup](docs/v2/AI.md) now works through your PHP, Cloudflare or Node
 server. Owners configure encrypted provider settings; the hosted editor and

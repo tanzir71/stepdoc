@@ -1,0 +1,135 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "Northwind ops guides":
+    - /url: ../../index.html
+  - navigation "Site":
+    - link "Collections":
+      - /url: ../../index.html#collections
+    - link "Search guides":
+      - /url: ../../index.html#search
+      - text: Search
+    - link "llms.txt":
+      - /url: ../../llms.txt
+    - link "StepDoc source on GitHub":
+      - /url: https://github.com/tanzir71/stepdoc
+- main:
+  - article:
+    - paragraph: finance-ops / Ledgerly
+    - heading "Upgrade a workspace to the Team plan" [level=1]
+    - text: 9 steps Updated 2026-11-25 Replay passed
+    - navigation "Guide views":
+      - link "Guide":
+        - /url: "?view=guide"
+      - link "Text":
+        - /url: "?view=text"
+      - link "JSON":
+        - /url: "?view=json"
+      - link "Markdown":
+        - /url: "?view=md"
+      - link "Playwright":
+        - /url: "?view=playwright"
+    - button "Print / PDF"
+    - region "Before you start":
+      - heading "Before you start" [level=2]
+      - list:
+        - listitem: No preconditions specified.
+      - term: seats (variable)
+      - definition: number
+      - term: invoice_email (secret)
+      - definition: string
+    - list "Steps":
+      - listitem:
+        - heading "Go to app.ledgerly.io/settings" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: navigate"
+        - paragraph: "Target: button “Go to app.ledgerly.io/settings”"
+      - listitem:
+        - heading "Click \"Billing\" in the sidebar" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: click"
+        - paragraph: "Target: link “Billing”"
+      - listitem:
+        - heading "Click \"Change plan\"" [level=2]
+        - paragraph: Opens the plan picker. Only workspace owners see this button; members get a "Request upgrade" link instead.
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: click"
+        - paragraph: "Target: button “Change plan”"
+        - paragraph: "Expected: dialog Choose a plan is visible"
+      - listitem:
+        - heading "Select \"Team — $29 / month\" from the Plan dropdown" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: select"
+        - paragraph: "Target: combobox “Plan”"
+        - paragraph: "Value: Option: Team — $29 / month"
+      - listitem:
+        - heading "Click here" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: click"
+        - paragraph: "Target: button “Click here”"
+      - listitem:
+        - heading "Fill in the \"Seats\" field" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: fill"
+        - paragraph: "Target: spinbutton “Seats”"
+        - paragraph: "Value: seats (variable; STEPDOC_SEATS)"
+      - listitem:
+        - heading "Fill in the \"Invoice email\" field" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: fill"
+        - paragraph: "Target: textbox “Invoice email”"
+        - paragraph: "Value: invoice_email (secret; STEPDOC_INVOICE_EMAIL)"
+      - listitem:
+        - heading "Click \"Save changes\"" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: click"
+        - paragraph: "Target: button “Save changes”"
+      - listitem:
+        - heading "Check the \"Plan updated\" message" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - paragraph: "Action: assert"
+        - paragraph: "Target: button “Check the \"Plan updated\" message”"
+- complementary "Guide resources":
+  - heading "What a browser agent sees" [level=2]
+  - paragraph: Agents read the accessibility tree. This semantic outline describes the guide structure; it is not a recorded browser snapshot.
+  - region "Semantic outline":
+    - text: Semantic outline
+    - button "Copy Semantic outline"
+    - text: "banner link Northwind ops guides main article heading Upgrade a workspace to the Team plan [level=1] list Steps (9) listitem #step-1 [data-sd-step=1] heading Go to app.ledgerly.io/settings [level=2] listitem #step-2 [data-sd-step=2] heading Click \"Billing\" in the sidebar [level=2] listitem #step-3 [data-sd-step=3] heading Click \"Change plan\" [level=2] listitem #step-4 [data-sd-step=4] heading Select \"Team — $29 / month\" from the Plan dropdown [level=2] listitem #step-5 [data-sd-step=5] heading Click here [level=2] listitem #step-6 [data-sd-step=6] heading Fill in the \"Seats\" field [level=2] listitem #step-7 [data-sd-step=7] heading Fill in the \"Invoice email\" field [level=2] listitem #step-8 [data-sd-step=8] heading Click \"Save changes\" [level=2] listitem #step-9 [data-sd-step=9] heading Check the \"Plan updated\" message [level=2] complementary For agents link guide.json link replay.spec.ts"
+  - region "For agents":
+    - heading "For agents" [level=2]
+    - paragraph: "The same steps as a replay contract: targets, expected results, and variable references."
+    - link "guide.json":
+      - /url: guide.json
+    - link "guide.md":
+      - /url: guide.md
+    - link "replay.spec.ts":
+      - /url: replay.spec.ts
+    - link "SKILL.md":
+      - /url: SKILL.md
+    - button "Copy agent prompt"
+  - region "Guide metadata":
+    - paragraph: "App: Ledgerly"
+    - paragraph: "Captured: 2026-11-25T00:00:00Z"
+    - paragraph: "Verified: passed"
+    - paragraph: "Schema: stepdoc/guide@1"
+- status
+- contentinfo:
+  - link "Published with StepDoc · open source":
+    - /url: https://github.com/tanzir71/stepdoc
+  - navigation "Machine-readable files":
+    - link "Guide index":
+      - /url: ../../guides/index.json
+    - link "llms.txt":
+      - /url: ../../llms.txt
+    - link "sitemap.xml":
+      - /url: ../../sitemap.xml

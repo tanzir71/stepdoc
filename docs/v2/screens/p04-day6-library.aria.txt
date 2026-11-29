@@ -1,0 +1,61 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "Northwind ops guides":
+    - /url: index.html
+  - navigation "Site":
+    - link "Collections":
+      - /url: index.html#collections
+    - link "Search guides":
+      - /url: index.html#search
+      - text: Search
+    - link "llms.txt":
+      - /url: llms.txt
+    - link "StepDoc source on GitHub":
+      - /url: https://github.com/tanzir71/stepdoc
+- main:
+  - heading "Northwind ops guides" [level=1]
+  - paragraph: 2 guides in 2 collections. Every guide includes Markdown, JSON and a Playwright spec for people, scripts and agents.
+  - searchbox "Search guides and steps"
+  - text: /
+  - region "finance-ops":
+    - heading "finance-ops 1 guides" [level=2]
+    - list:
+      - listitem:
+        - link "Upgrade a workspace to the Team plan 9 steps Replay passed":
+          - /url: c-finance-ops-ef431a1b/editor-guide-7b76302f/index.html
+          - text: Upgrade a workspace to the Team plan 9 steps
+  - region "Other collection":
+    - heading "Other collection 1 guides" [level=2]
+    - list:
+      - listitem:
+        - link "A manual guide 1 steps Replay passed":
+          - /url: c-other-collection-a3b85d87/second-guide-6a41a5a0/index.html
+          - text: A manual guide 1 steps
+  - region "Agent discovery":
+    - complementary:
+      - heading "For agents and scripts" [level=2]
+      - paragraph: Start with llms.txt for guide links, then read the full Markdown or JSON contract. Supply secret values at runtime.
+      - navigation "Discovery files":
+        - link "llms.txt":
+          - /url: llms.txt
+        - link "sitemap.xml":
+          - /url: sitemap.xml
+        - link "guides/index.json":
+          - /url: guides/index.json
+    - region "llms.txt":
+      - link "llms.txt":
+        - /url: llms.txt
+      - button "Copy llms.txt"
+      - text: "# Northwind ops guides > Step-by-step guides published with StepDoc. [Complete JSON index](guides/index.json) ## Guides - [Upgrade a workspace to the Team plan](c-finance-ops-ef431a1b/editor-guide-7b76302f/guide.md) - [A manual guide](c-other-collection-a3b85d87/second-guide-6a41a5a0/guide.md)"
+- status: 2 guides
+- contentinfo:
+  - link "Published with StepDoc · open source":
+    - /url: https://github.com/tanzir71/stepdoc
+  - navigation "Machine-readable files":
+    - link "Guide index":
+      - /url: guides/index.json
+    - link "llms.txt":
+      - /url: llms.txt
+    - link "sitemap.xml":
+      - /url: sitemap.xml

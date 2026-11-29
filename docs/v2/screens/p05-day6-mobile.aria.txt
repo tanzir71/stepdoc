@@ -1,0 +1,111 @@
+- link "Skip to content":
+  - /url: "#main"
+- banner:
+  - link "Northwind ops guides":
+    - /url: ../../index.html
+  - navigation "Site":
+    - link "Search guides":
+      - /url: ../../index.html#search
+- main:
+  - article:
+    - paragraph: finance-ops / Ledgerly
+    - heading "Upgrade a workspace to the Team plan" [level=1]
+    - text: 9 steps Replay passed
+    - navigation "Guide views":
+      - link "Guide":
+        - /url: "?view=guide"
+      - link "Text":
+        - /url: "?view=text"
+      - link "JSON":
+        - /url: "?view=json"
+      - link "Markdown":
+        - /url: "?view=md"
+      - link "Playwright":
+        - /url: "?view=playwright"
+    - button "Print / PDF"
+    - region "Before you start":
+      - heading "Before you start" [level=2]
+      - list:
+        - listitem: No preconditions specified.
+      - term: seats (variable)
+      - definition: number
+      - term: invoice_email (secret)
+      - definition: string
+    - list "Steps":
+      - listitem:
+        - heading "Go to app.ledgerly.io/settings" [level=2]
+        - link "https://app.ledgerly.io/settings/billing":
+          - /url: https://app.ledgerly.io/settings/billing
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Click \"Billing\" in the sidebar" [level=2]
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Click \"Change plan\"" [level=2]
+        - paragraph: Opens the plan picker. Only workspace owners see this button; members get a "Request upgrade" link instead.
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Select \"Team — $29 / month\" from the Plan dropdown" [level=2]
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Click here" [level=2]
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Fill in the \"Seats\" field" [level=2]
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Fill in the \"Invoice email\" field" [level=2]
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Click \"Save changes\"" [level=2]
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+      - listitem:
+        - heading "Check the \"Plan updated\" message" [level=2]
+        - figure "Fictional Ledgerly billing settings":
+          - img "Fictional Ledgerly billing settings"
+          - text: Fictional Ledgerly billing settings
+- complementary "Guide resources":
+  - region "For agents":
+    - heading "For agents" [level=2]
+    - paragraph: "The same steps as a replay contract: targets, expected results, and variable references."
+    - link "guide.json":
+      - /url: guide.json
+    - link "guide.md":
+      - /url: guide.md
+    - link "replay.spec.ts":
+      - /url: replay.spec.ts
+    - link "SKILL.md":
+      - /url: SKILL.md
+    - button "Copy agent prompt"
+  - region "Guide metadata":
+    - paragraph: "App: Ledgerly"
+    - paragraph: "Captured: 2026-11-25T00:00:00Z"
+    - paragraph: "Verified: passed"
+    - paragraph: "Schema: stepdoc/guide@1"
+- status
+- contentinfo:
+  - link "Published with StepDoc · open source":
+    - /url: https://github.com/tanzir71/stepdoc
+  - navigation "Machine-readable files":
+    - link "Guide index":
+      - /url: ../../guides/index.json
+    - link "llms.txt":
+      - /url: ../../llms.txt
+    - link "sitemap.xml":
+      - /url: ../../sitemap.xml

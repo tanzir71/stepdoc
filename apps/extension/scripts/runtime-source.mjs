@@ -3,9 +3,7 @@ import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-export const workspace = fileURLToPath(
-  new URL('../../../', import.meta.url),
-)
+export const workspace = fileURLToPath(new URL('../../../', import.meta.url))
 const inputs = [
   'apps/app/src',
   'apps/app/public',
@@ -20,6 +18,9 @@ const inputs = [
   'apps/extension/scripts/runtime-source.d.mts',
   'packages/core/src',
   'packages/core/package.json',
+  'packages/publish/src',
+  'packages/publish/assets',
+  'packages/publish/package.json',
   'packages/schema/src',
   'packages/schema/migrations',
   'packages/schema/package.json',
@@ -65,9 +66,7 @@ export async function recordBuild(outDir, browser, expected) {
   if (basename(outDir) !== `${browser}-mv3`) return
   const sourceSha256 = await runtimeSource()
   if (!expected || sourceSha256 !== expected)
-    throw new Error(
-      'Extension source changed during compilation; rebuild it',
-    )
+    throw new Error('Extension source changed during compilation; rebuild it')
   const { version } = JSON.parse(
     await readFile(join(workspace, 'apps/extension/package.json'), 'utf8'),
   )

@@ -6,6 +6,7 @@ export default defineConfig({
       'storage.contract.test.ts',
       'auth.contract.test.ts',
       'capture.contract.test.ts',
+      'ai.contract.test.ts',
       'node*.test.ts',
     ],
     env: { STEPDOC_CONTRACT_TARGET: 'node' },

@@ -10,6 +10,7 @@
     "./describe-step": "./src/describe-step.ts",
     "./cleanup": "./src/cleanup.ts",
     "./ai": "./src/ai/index.ts",
+    "./ai/private": "./src/ai/private.ts",
     "./locators": "./src/locators.ts",
     "./selector": "./src/selector.ts",
     "./capture-queue": "./src/capture-queue.ts",

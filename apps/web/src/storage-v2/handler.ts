@@ -22,6 +22,7 @@ import {
 import { mailEnabled, requestCode, verifyCode } from './codes'
 import { claim, pairingCode, issue, list as devices, revoke } from './devices'
 import { commitCapture, stageCapture } from './captures'
+import { ai } from './ai'
 import {
   createGuide,
   deleteGuide,
@@ -161,9 +162,9 @@ async function dispatch(request: Request, headers: Headers) {
     if (method !== 'GET') throw new ApiError('method_not_allowed', 405)
     await db.transaction(null, null, async (client) => {
       const migration = await client.query(
-        "SELECT 1 FROM stepdoc_v2.schema_migrations WHERE version IN ('storage@1','auth-capture@1')",
+        "SELECT 1 FROM stepdoc_v2.schema_migrations WHERE version IN ('storage@1','auth-capture@1','ai-settings@1')",
       )
-      if (migration.rowCount !== 2)
+      if (migration.rowCount !== 3)
         throw new ApiError('storage_unavailable', 503)
     })
     await objects.check()
@@ -239,6 +240,17 @@ async function dispatch(request: Request, headers: Headers) {
     return json(await claim(c, input), 201)
   }
   const principal = await authenticate(c)
+  if (route === 'settings/ai' || route === 'ai/rewrite') {
+    if (!(route === 'settings/ai' ? ['GET', 'PUT'] : ['POST']).includes(method))
+      throw new ApiError('method_not_allowed', 405)
+    return json(
+      await ai(
+        c,
+        principal,
+        method === 'GET' ? undefined : await jsonBody(request),
+      ),
+    )
+  }
   if (route === 'sessions') {
     if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
     requireScope(principal, 'capture:write')

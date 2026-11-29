@@ -16,13 +16,16 @@ const sections = [
 export function SettingsNav({
   current,
 }: {
-  current: 'general' | 'devices' | 'storage'
+  current: 'general' | 'devices' | 'storage' | 'ai'
 }) {
   return (
     <nav className="settings-nav" aria-label="Settings">
       <h2>Settings</h2>
       {sections.map(([label, key]) =>
-        key === 'general' || key === 'devices' || key === 'storage' ? (
+        key === 'general' ||
+        key === 'devices' ||
+        key === 'storage' ||
+        key === 'ai' ? (
           <NavItem
             key={key}
             href={appHref('/settings/' + key)}

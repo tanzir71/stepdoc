@@ -5,6 +5,11 @@ surface through Next.js route handlers, a real Postgres database and private
 Supabase Storage. Guide data stays guide@1. Image bytes are stored unchanged;
 all redaction, compositing and exports run in the client.
 
+Day 5 adds optional [private AI provider settings and reviewed cleanup](../../docs/v2/AI.md)
+on the existing API. Run `db:migrate` for the additive, workspace-RLS-constrained
+settings-column grant. AI stays off until an owner configures a provider/model
+and explicitly enables it; all automated provider tests use local mocks.
+
 Day 4 adds the existing hosted SPA, passkey/recovery/optional-email sign-in,
 extension pairing and private capture ingestion. Set `STEPDOC_NODE_V2=1` to
 serve the v2 app and block legacy Next pages/API/image-processing routes.
@@ -44,7 +49,8 @@ or source control. The CLI can read another private file with
 loads `apps/web/.env.local` and `.dev.vars`. `auth-key:create` writes a generated
 256-bit key to the ignored `.dev.vars`, never stdout, and refuses overwrite.
 Back up that file privately; changing the key invalidates outstanding
-recovery, email and pairing codes. An isolated key file can be created with
+recovery, email and pairing codes, and makes old encrypted AI settings unreadable.
+An isolated key file can be created with
 `auth-key:create --auth-key-file <path>`.
 
 Configure `STEPDOC_STORAGE_URL` and `STEPDOC_STORAGE_KEY` for a server credential

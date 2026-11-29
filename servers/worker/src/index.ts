@@ -19,6 +19,7 @@ import {
 import { requestCode, verifyCode, mailEnabled } from './codes'
 import { pairingCode, claim, list as devices, issue, revoke } from './devices'
 import { commitCapture, stageCapture } from './captures'
+import { ai } from './ai'
 import { serveClient } from './client'
 import {
   createGuide,
@@ -156,7 +157,11 @@ app.all('*', async (c) => {
           status: 'ok',
           message: 'D1 storage and migrations are available.',
         },
-        { id: 'r2', status: 'ok', message: 'Private R2 storage is available.' },
+        {
+          id: 'r2',
+          status: 'ok',
+          message: 'Private R2 storage is available.',
+        },
         {
           id: 'sign-in',
           status: 'warn',
@@ -204,6 +209,21 @@ app.all('*', async (c) => {
     return c.json(await claim(c, input), 201)
   }
   const principal = await authenticate(c)
+  if (route === 'settings/ai' || route === 'ai/rewrite') {
+    if (
+      !(route === 'settings/ai' ? ['GET', 'PUT'] : ['POST']).includes(
+        request.method,
+      )
+    )
+      throw new ApiError('method_not_allowed', 405)
+    return c.json(
+      await ai(
+        c,
+        principal,
+        request.method === 'GET' ? undefined : await jsonBody(request),
+      ),
+    )
+  }
   const method = request.method
   if (route === 'sessions') {
     if (method !== 'POST') throw new ApiError('method_not_allowed', 405)

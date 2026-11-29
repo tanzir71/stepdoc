@@ -79,6 +79,12 @@ function endpoint(config: AiProviderConfig): URL {
     throw new AiRewriteError('invalid_config')
   }
 }
+/** Validate trusted settings without performing a provider request. */
+export function validateAiConfiguration(input: unknown): AiProviderConfig {
+  const value = configuration({ ...(input as object), enabled: true })
+  endpoint(value)
+  return value
+}
 function contextForProvider(
   input: PreparedAiRewrite,
   credential?: string,

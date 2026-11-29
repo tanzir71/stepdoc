@@ -8,6 +8,7 @@
   - textbox "Guide title": Workflow on 127.0.0.1
   - paragraph: Suggested from the page origin. Edit before saving.
   - text: 0 steps 0 masks applied 0 unclear
+  - button "AI cleanup"
   - paragraph: Select adjacent steps to merge, or delete selected steps. Alt+Up/Down reorders the focused row.
   - list
   - paragraph: All steps were removed. Discard this review to start again.

@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./ai": "./src/ai.ts",
     ".": "./src/index.ts",
     "./indexeddb": "./src/indexeddb.ts",
     "./http": "./src/http.ts",

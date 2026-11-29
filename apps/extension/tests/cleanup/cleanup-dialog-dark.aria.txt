@@ -8,6 +8,7 @@
   - textbox "Guide title": Workflow on 127.0.0.1
   - paragraph: Suggested from the page origin. Edit before saving.
   - text: 3 steps 3 masks applied 0 unclear
+  - button "AI cleanup"
   - complementary "3 clean-up suggestions":
     - heading "3 clean-up suggestions" [level=2]
     - button "Apply"

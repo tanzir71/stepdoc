@@ -34,7 +34,8 @@
   - link "Storage & deploy":
     - /url: /settings/storage
   - button "Publishing" [disabled]
-  - button "AI providers" [disabled]
+  - link "AI providers":
+    - /url: /settings/ai
   - button "Redaction policy" [disabled]
   - button "Branding" [disabled]
   - button "Agent access" [disabled]

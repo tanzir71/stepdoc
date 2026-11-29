@@ -94,6 +94,17 @@ test('empty, search-empty and creation/activity dialogs are accessible', async (
   await audit(page, 'no-matching-guides')
 })
 
+test('browser-only AI settings explain private server configuration accessibly', async ({
+  page,
+}) => {
+  await prepare(page, false)
+  await page.goto('/settings/ai')
+  await expect(
+    page.getByRole('heading', { name: 'Connect to your own server' }),
+  ).toBeVisible()
+  await audit(page, 'ai-browser')
+})
+
 test('unavailable browser storage is accessible', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'indexedDB', { get: () => undefined })
@@ -237,7 +248,12 @@ test('editor dialogs expose named keyboard controls', async ({ page }) => {
   await audit(page, 'editor-locator-dialog')
   await page.keyboard.press('Escape')
   await hook(page, 'ai-cleanup').click()
+  await expect(hook(page, 'ai-review-open')).toBeVisible()
   await audit(page, 'editor-cleanup-dialog')
+  await hook(page, 'ai-review-open').click()
+  await expect(page).toHaveURL(/ai=review/)
+  await audit(page, 'editor-ai-review-dialog')
+  await page.keyboard.press('Escape')
   await page.keyboard.press('Escape')
   await hook(page, 'target-action').selectOption('fill')
   await hook(page, 'target-variable-add').click()

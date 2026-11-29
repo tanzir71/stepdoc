@@ -48,11 +48,20 @@ try {
     page.on('pageerror', () => failures.push('Page runtime error'))
     page.on('request', (request) => {
       if (
-        !['chrome-extension:', base, 'data:', 'blob:'].some((prefix) =>
-          request.url().startsWith(prefix),
+        // Chromium's internal new-tab resources are browser UI, not network egress.
+        !['chrome-extension:', 'chrome:', base, 'data:', 'blob:'].some(
+          (prefix) => request.url().startsWith(prefix),
         )
-      )
-        failures.push('Unexpected external request')
+      ) {
+        const url = new URL(request.url())
+        failures.push({
+          kind: 'Unexpected external request',
+          scheme: url.protocol,
+          type: request.resourceType(),
+          internal: ['chrome:', 'devtools:'].includes(url.protocol),
+          loopback: ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname),
+        })
+      }
     })
   })
   const worker = await extensionWorker(context)

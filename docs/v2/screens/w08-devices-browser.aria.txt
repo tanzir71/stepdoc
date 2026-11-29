@@ -8,7 +8,8 @@
   - link "Storage & deploy":
     - /url: /tools/browser/settings/storage
   - button "Publishing" [disabled]
-  - button "AI providers" [disabled]
+  - link "AI providers":
+    - /url: /tools/browser/settings/ai
   - button "Redaction policy" [disabled]
   - button "Branding" [disabled]
   - button "Agent access" [disabled]

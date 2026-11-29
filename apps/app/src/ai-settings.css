@@ -1,0 +1,34 @@
+.ai-settings-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-space-4);
+}
+.ai-provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sd-space-3);
+  width: calc(var(--sd-space-16) * 5 + var(--sd-space-12) + var(--sd-space-3));
+  max-width: 100%;
+}
+.ai-card-heading,
+.ai-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sd-space-3);
+}
+.ai-provider-card .dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sd-space-2);
+}
+.ai-provider-card .sd-segment-group {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.ai-provider-card input {
+  min-width: 0;
+}
+.ai-toggle {
+  font: var(--sd-type-body-s);
+}

@@ -26,7 +26,12 @@ const document = (id: string) =>
     uuid: crypto.randomUUID(),
     title: 'Private Node guide',
     steps: [
-      { id: 'first-step', index: 1, type: 'manual', title: 'Open settings' },
+      {
+        id: 'first-step',
+        index: 1,
+        type: 'manual',
+        title: 'Open settings',
+      },
     ],
     version: 1,
     createdAt: '2026-11-29T00:00:00Z',
@@ -85,7 +90,13 @@ async function cli(command: string, input: unknown) {
       '--env-file',
       fixture.envFile,
     ],
-    { cwd: web, env, encoding: 'utf8', timeout: 20000, windowsHide: true },
+    {
+      cwd: web,
+      env,
+      encoding: 'utf8',
+      timeout: 20000,
+      windowsHide: true,
+    },
   )
   pending.child.stdin?.end(JSON.stringify(input))
   return JSON.parse((await pending).stdout) as unknown
@@ -116,7 +127,13 @@ describe('native Node/Postgres storage boundaries', () => {
           '--auth-key-file',
           path,
         ],
-        { cwd: web, env, encoding: 'utf8', timeout: 20000, windowsHide: true },
+        {
+          cwd: web,
+          env,
+          encoding: 'utf8',
+          timeout: 20000,
+          windowsHide: true,
+        },
       )
       pending.child.stdin?.end('{}')
       return pending
@@ -193,6 +210,21 @@ describe('native Node/Postgres storage boundaries', () => {
         ),
       )
       expect(cleared.rows).toEqual([{ mode: '' }])
+      const settingsGrant = await db.workspace(fixture.workspaceId, (client) =>
+        client.query<{ settings: boolean; identity: boolean }>(
+          "SELECT has_column_privilege(current_user,'stepdoc_v2.workspaces','settings_json','UPDATE') AS settings,has_column_privilege(current_user,'stepdoc_v2.workspaces','id','UPDATE') AS identity",
+        ),
+      )
+      expect(settingsGrant.rows).toEqual([{ settings: true, identity: false }])
+      const otherSettings = await db.workspace(
+        fixture.otherWorkspaceId,
+        (client) =>
+          client.query(
+            'UPDATE stepdoc_v2.workspaces SET settings_json=settings_json WHERE id=$1',
+            [fixture.workspaceId],
+          ),
+      )
+      expect(otherSettings.rowCount).toBe(0)
       await expect(
         db.transaction(null, null, (client) =>
           client.query('UPDATE stepdoc_v2.tokens SET scopes=\'["admin"]\''),
@@ -408,8 +440,12 @@ describe('native Node/Postgres storage boundaries', () => {
     ).toBe(true)
   })
   it('uses the actual private CLI for checksummed migrations, shown-once hashed tokens and immediate revocation', async () => {
-    expect(await cli('db:migrate', {})).toEqual({ migrated: 'auth-capture@1' })
-    expect(await cli('bucket:create', {})).toEqual({ privateBucket: true })
+    expect(await cli('db:migrate', {})).toEqual({
+      migrated: 'ai-settings@1',
+    })
+    expect(await cli('bucket:create', {})).toEqual({
+      privateBucket: true,
+    })
     const issued = issuedTokenSchema.parse(
       await cli('token:issue', {
         workspaceId: fixture.workspaceId,

@@ -10,6 +10,12 @@ The v2 extension includes the full local library and editor, capture, redaction 
 
 The **0.2.2 compiled extension** retains offline exports and capture protections and includes the accessible hosted sign-in shell. When updating an unpacked extension, reload it in the browser's extension manager and refresh the pages you want to capture.
 
+Optional [AI cleanup](docs/v2/AI.md) now works through your PHP, Cloudflare or Node
+server. Owners configure encrypted provider settings; the hosted editor and
+paired extension send redacted text only after an explicit request. Review and
+select proposals before applying them. AI is off by default, provider keys stay
+on the server, and offline cleanup/exports remain available without one.
+
 Back up a workspace from **Settings → Storage & deploy → Export everything (.stepdoc)**. Restore with **Import** in the destination library; guides become private copies and existing guides are kept. Workspace archives include up to 500 current guides and their redacted images, within 256 MB. Trash, version history and credentials are excluded. Export a backup before clearing browser data or removing an extension profile.
 
 Contributors can run `pnpm install --frozen-lockfile` and `pnpm build:extension` to compile all three browser packages. ZIPs are written to `dist/` and `site/downloads/`. The browser SPA also runs with `pnpm dev` at <http://127.0.0.1:3200>; see [apps/app/README.md](apps/app/README.md). Remaining v2 parity work is tracked in the handoff and progress log.

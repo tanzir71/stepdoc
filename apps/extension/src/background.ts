@@ -34,6 +34,7 @@ import { startClock, stopClock } from './capture-clock'
 import { waitForCaptureSources } from './source-ready'
 import { notifyCaptureControls } from './control-notice'
 import { PendingReplies } from './pending-replies'
+import { CaptureAi } from './capture-ai'
 import { captureStateWriter } from './capture-state-writer'
 import { narrationText } from './narration-text'
 import { pairingCommandSchema } from '@stepdoc/schema/pairing'
@@ -171,18 +172,40 @@ export function startBackground() {
     },
   })
   if (import.meta.env.BROWSER !== 'firefox')
-    void browser.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })
+    void browser.sidePanel.setPanelBehavior({
+      openPanelOnActionClick: true,
+    })
   let lastCapture = 0
   let privacyEpoch = 0
   let producerStopped = false
   let commands = Promise.resolve()
   let privateRunning = false
   let narrationOwner:
-    | { owner: string; sessionId: string; expires: number; sequence: number }
+    | {
+        owner: string
+        sessionId: string
+        expires: number
+        sequence: number
+      }
     | undefined
   let legacyStarting = 0
   let activeSave: { sessionId: string; controller: AbortController } | undefined
   const vault = new IndexedDbConnectionVault()
+  const captureAi = new CaptureAi({
+    vault,
+    read: (images = false) =>
+      browser.storage.local.get<LegacyStorage>([
+        'captureSessionId',
+        'captureReview',
+        'capturedSteps',
+        ...(images ? ['steps' as const] : []),
+      ]),
+    write: async (patch) => {
+      await storeCaptureState(patch)
+      notifyCaptureControls()
+    },
+    mutate: (work) => mutate(work),
+  })
   const destinations = new CaptureDestinations(vault)
   const previews = new CapturePreviews()
   let previewJobs = Promise.resolve()
@@ -778,6 +801,45 @@ export function startBackground() {
       )
       return true
     }
+    if (
+      typeof message.type === 'string' &&
+      message.type.startsWith('AI_CAPTURE_')
+    ) {
+      if (!ownControls) {
+        respond({ ok: false })
+        return
+      }
+      void replies.hold(
+        respond,
+        recovered
+          .then(() => captureAi.handle(message))
+          .then(respond, (error: unknown) => {
+            const code =
+              error instanceof Error &&
+              [
+                'Review changed',
+                'Connection changed',
+                'Incomplete capture',
+              ].includes(error.message)
+                ? error.message
+                : 'unavailable'
+            capturePhase(
+              'review',
+              code === 'Review changed'
+                ? 'ai-review-changed'
+                : code === 'Connection changed'
+                  ? 'ai-connection-changed'
+                  : code === 'Incomplete capture'
+                    ? 'ai-incomplete'
+                    : error instanceof Error && error.name === 'ZodError'
+                      ? 'ai-validation'
+                      : 'ai-unavailable',
+            )
+            respond({ ok: false, code })
+          }),
+      )
+      return true
+    }
     const privateCommands = [
       'START_CAPTURE',
       'CAPTURE_FOCUS_TARGET',
@@ -999,7 +1061,10 @@ export function startBackground() {
         await guide.clear()
         respond({ ok: true })
       } else if (message.type === 'GUIDE_CONTROL') {
-        await guide.control(message, { ownControls, tabId: sender.tab?.id })
+        await guide.control(message, {
+          ownControls,
+          tabId: sender.tab?.id,
+        })
         respond({ ok: true })
       } else if (message.type === 'GUIDE_MATCH') {
         await guide.match(message, sender.tab?.id, sender.frameId)
@@ -1070,7 +1135,12 @@ export function startBackground() {
           ? start?.target
             ? await targets.focus(start.target)
             : await targets.active()
-          : (await browser.tabs.query({ active: true, currentWindow: true }))[0]
+          : (
+              await browser.tabs.query({
+                active: true,
+                currentWindow: true,
+              })
+            )[0]
         if (!tab?.id) throw new Error('No capture tab')
         const startedUrl = safeUrl(tab.url ?? '')
         const captureSource = await targets.identity(tab)
@@ -1642,7 +1712,9 @@ export function startBackground() {
               // This display count does not change recorder lifecycle state.
               // A held mode acknowledgement must not block a new privacy mask.
               // Actual masks are collected afresh by the client compositor.
-              await browser.storage.local.set({ captureManualCount: count })
+              await browser.storage.local.set({
+                captureManualCount: count,
+              })
               notifyCaptureControls()
             }
             return count

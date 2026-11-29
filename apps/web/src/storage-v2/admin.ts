@@ -9,14 +9,16 @@ import { emailSchema, keyed } from './auth-state'
 export async function migrations() {
   const directory = new URL('../../supabase/migrations/', import.meta.url)
   const files = (await readdir(directory)).filter((file) =>
-    /^\d+_(?:storage_v2|node_auth_capture)\.sql$/.test(file),
+    /^\d+_(?:storage_v2|node_auth_capture|node_ai_settings)\.sql$/.test(file),
   )
-  if (files.length !== 2) throw new ApiError('storage_unavailable', 503)
+  if (files.length !== 3) throw new ApiError('storage_unavailable', 503)
   return Promise.all(
     files.sort().map(async (file) => ({
       version: file.endsWith('_storage_v2.sql')
         ? 'storage@1'
-        : 'auth-capture@1',
+        : file.endsWith('_node_ai_settings.sql')
+          ? 'ai-settings@1'
+          : 'auth-capture@1',
       sql: await readFile(new URL(file, directory), 'utf8'),
     })),
   )
@@ -55,7 +57,7 @@ export async function migrate(url: string) {
       hasTable = true
     }
     await client.query('COMMIT')
-    return { migrated: 'auth-capture@1' }
+    return { migrated: 'ai-settings@1' }
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {})
     throw error
@@ -149,7 +151,9 @@ export async function admin(
       result = { id, ...(code ? { recoveryCode: code } : {}) }
     } else if (command === 'runtime:create') {
       const input = parse(
-        z.strictObject({ name: z.string().regex(/^[a-z_][a-z0-9_]{2,40}$/) }),
+        z.strictObject({
+          name: z.string().regex(/^[a-z_][a-z0-9_]{2,40}$/),
+        }),
         raw,
       )
       const password = randomBytes(32).toString('hex')

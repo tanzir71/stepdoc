@@ -417,20 +417,71 @@ paths:
   /settings/ai:
     get:
       tags: [settings]
-      summary: Provider and whether a key is set (the key itself is never returned)
+      summary: Enabled state, provider/model/base URL, key presence and settings version; never a key or ciphertext. Requires admin, guides:write or capture:write.
       responses:
-        '200': { description: ok }
+        '200':
+          {
+            description: Public provider metadata,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: '#/components/schemas/AiSettings' } },
+              },
+          }
+        '403': { description: Insufficient scope }
     put:
       tags: [settings]
+      summary: Admin-only explicit opt-in. Encrypt settings at rest. Omitted apiKey retains a key only for the same provider and endpoint; null removes it. No provider request is made.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { $ref: './ai-api.schema.json#/settings' } },
+          }
       responses:
-        '200': { description: saved }
+        '200':
+          {
+            description: Saved public metadata,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: '#/components/schemas/AiSettings' } },
+              },
+          }
+        '400': { description: Invalid provider configuration }
+        '403': { description: Owner/admin required }
+        '409': { description: Settings version conflict; reload before editing }
   /ai/rewrite:
     post:
       tags: [settings]
       summary: Server-side proxy for BYO-key AI (step rewrite / clean up). Sends DOM context only, never images.
+      description: Requires admin, guides:write or capture:write. Explicitly requested only. Accepts the strict, client-redacted ordinal context; never accepts guide objects, source IDs, provider overrides, values or images. Rechecks/redacts server-side and validates all proposals. No automatic application or guide write. One provider attempt, no redirects, 30 second deadline, 512 KiB response ceiling, ten requests per workspace/minute. Discard results after source/configuration changes, cancellation or credential revocation.
+      requestBody:
+        required: true
+        content:
+          {
+            application/json:
+              { schema: { $ref: './ai-api.schema.json#/context' } },
+          }
       responses:
-        '200': { description: suggestions }
-        '409': { description: no provider configured }
+        '200':
+          {
+            description: Reviewed ordinal proposals only,
+            content:
+              {
+                application/json:
+                  { schema: { $ref: './ai-api.schema.json#/suggestions' } },
+              },
+          }
+        '400': { description: Invalid text context }
+        '403': { description: Insufficient scope }
+        '409':
+          {
+            description: AI disabled/unconfigured or settings changed in flight,
+          }
+        '429': { description: Workspace request limit reached }
+        '502': { description: Fixed AI-unavailable error; no raw provider data }
   /audit:
     get:
       tags: [settings]
@@ -456,6 +507,18 @@ components:
   parameters:
     GuideId: { name: id, in: path, required: true, schema: { type: string } }
   responses:
+    AiSettings:
+      type: object
+      additionalProperties: false
+      required: [enabled, provider, model, hasKey, version]
+      properties:
+        enabled: { type: boolean }
+        provider:
+          { type: string, enum: [openai, anthropic, openai-compatible, local] }
+        model: { type: string, maxLength: 200 }
+        baseUrl: { type: string, maxLength: 2048 }
+        hasKey: { type: boolean }
+        version: { type: integer, minimum: 0 }
     Error:
       description: error
       content:

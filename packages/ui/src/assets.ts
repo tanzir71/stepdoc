@@ -1,4 +1,5 @@
 import asset0 from '../assets/418d0.svg?url&no-inline'
+import aiContext from '../assets/ai-context.svg?url&no-inline'
 import storageDevices from '../assets/13066.svg?url'
 import storageSelected from '../assets/54523.svg?url'
 import storageServer from '../assets/866cd.svg?url'
@@ -212,6 +213,7 @@ export const icons = {
     width: 14,
     height: 14,
   },
+  'ai-context': { url: aiContext, width: 18, height: 18 },
   'target-button-small': {
     url: asset9,
     width: 14,

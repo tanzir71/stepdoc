@@ -4,4 +4,9 @@ export {
   type PreparedAiRewrite,
 } from './context'
 export { AiRewriteError, type AiErrorCode } from './errors'
-export { rewriteWithAi, type AiTransport } from './transport'
+export { applyAiSuggestions } from './apply'
+export {
+  rewriteWithAi,
+  validateAiConfiguration,
+  type AiTransport,
+} from './transport'

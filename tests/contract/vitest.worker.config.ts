@@ -5,6 +5,7 @@ export default defineConfig({
       'storage.contract.test.ts',
       'auth.contract.test.ts',
       'capture.contract.test.ts',
+      'ai.contract.test.ts',
       'worker.contract.test.ts',
       'worker.hosted.test.ts',
       'worker.auth.test.ts',

@@ -1,0 +1,61 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary "Workspace navigation":
+  - link "StepDoc library":
+    - /url: /tools/
+    - text: stepdoc
+  - navigation "Workspace":
+    - link "Library 1":
+      - /url: /tools/
+    - link "Collections 0":
+      - /url: /tools/?collections=1
+    - link "Drafts 1":
+      - /url: /tools/?status=draft
+    - link "Published":
+      - /url: /tools/?status=published
+    - link "Archived":
+      - /url: /tools/?status=archived
+  - link "Settings":
+    - /url: /tools/settings/ai
+  - button "Devices and tokens settings"
+  - button "Sign out"
+- navigation "Settings":
+  - heading "Settings" [level=2]
+  - link "General":
+    - /url: /tools/settings/general
+  - link "Devices & tokens":
+    - /url: /tools/settings/devices
+  - link "Storage & deploy":
+    - /url: /tools/settings/storage
+  - link "AI providers":
+    - /url: /tools/settings/ai
+- banner:
+  - heading "AI providers" [level=1]
+  - paragraph: Optional text suggestions. Nothing is sent until you request a review.
+- main:
+  - heading "AI provider" [level=2]
+  - text: Enabled
+  - tablist "Provider":
+    - tab "Anthropic"
+    - tab "OpenAI"
+    - tab "Compatible"
+    - tab "Local" [selected]
+  - text: Model
+  - textbox "Model": native-configured-model
+  - text: API base URL
+  - textbox "API base URL": <provider-api>
+  - text: API key
+  - textbox "API key"
+  - checkbox "Remove stored key"
+  - text: Remove stored key Enable AI suggestions
+  - switch "Enable AI suggestions" [checked]
+  - strong: Send DOM context only
+  - paragraph: Screenshots never leave your storage.
+  - switch "Send DOM context only, always on" [checked] [disabled]
+  - paragraph: Keys are encrypted on your server and are never returned here.
+  - button "Reload settings"
+  - button "Save settings"
+  - status: Settings loaded.
+- status
+- contentinfo:
+  - button "Activity"

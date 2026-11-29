@@ -34,6 +34,8 @@ import {
 import type { CaptureControls } from './capture-controls'
 import { CaptureThumbnail } from './capture-thumbnail'
 import { CaptureCleanup } from './capture-cleanup'
+import { AiReview } from '../../app/src/ai-review'
+import { aiSuggestionsSchema } from '@stepdoc/schema/ai'
 import '@stepdoc/ui/styles.css'
 import './capture-panel.css'
 import { GuidePanel } from './guide-panel'
@@ -124,6 +126,11 @@ function CapturePanel() {
   }, [])
   const [state, setState] = useState<CaptureControls>({})
   const latest = useRef(state)
+  const aiJob = useRef<{
+    jobId: string
+    sessionId: string
+    revision: number
+  } | null>(null)
   const refreshNumber = useRef(0)
   const [ready, setReady] = useState(false)
   const [pairState, setPairState] = useState<PairingState | null>(null)
@@ -136,9 +143,10 @@ function CapturePanel() {
     readTargetChoice(location.href),
   )
   const [targetReady, setTargetReady] = useState(false)
-  const [notice, setNotice] = useState<{ text: string; phase: string } | null>(
-    null,
-  )
+  const [notice, setNotice] = useState<{
+    text: string
+    phase: string
+  } | null>(null)
   const [activity, setActivity] = useState<string[]>([])
   const [recent, setRecent] = useState<
     Array<GuideSummary & { editUrl?: string }>
@@ -773,7 +781,9 @@ function CapturePanel() {
                     void command(
                       'SET_CAPTURE_PREFERENCES',
                       'Agent context preference updated.',
-                      { preferences: { ...preferences, agentContext: on } },
+                      {
+                        preferences: { ...preferences, agentContext: on },
+                      },
                     )
                   }
                 />
@@ -808,7 +818,10 @@ function CapturePanel() {
                         'SET_CAPTURE_PREFERENCES',
                         'Voice narration preference updated.',
                         {
-                          preferences: { ...preferences, voiceNarration: on },
+                          preferences: {
+                            ...preferences,
+                            voiceNarration: on,
+                          },
                         },
                       )
                     }
@@ -1048,6 +1061,55 @@ function CapturePanel() {
                 {steps.filter((step) => step.lowConfidence).length} unclear
               </Badge>
             </div>
+            <AiReview
+              source={`${state.captureSessionId}:${review?.revision}`}
+              disabled={disabled || committed}
+              announce={announce}
+              request={async (signal) => {
+                const current = latest.current
+                const binding = {
+                  jobId: crypto.randomUUID(),
+                  sessionId: current.captureSessionId!,
+                  revision: current.captureReview?.revision ?? 0,
+                }
+                aiJob.current = binding
+                const cancel = () => {
+                  void browser.runtime
+                    .sendMessage({
+                      type: 'AI_CAPTURE_CANCEL',
+                      ...binding,
+                    })
+                    .catch(() => {})
+                }
+                signal.addEventListener('abort', cancel, { once: true })
+                try {
+                  const reply: { ok: boolean; suggestions?: unknown } =
+                    await browser.runtime.sendMessage({
+                      type: 'AI_CAPTURE_PROPOSE',
+                      ...binding,
+                    })
+                  signal.throwIfAborted()
+                  if (!reply.ok) throw new Error('AI unavailable')
+                  return aiSuggestionsSchema.parse({
+                    suggestions: reply.suggestions,
+                  }).suggestions
+                } finally {
+                  signal.removeEventListener('abort', cancel)
+                }
+              }}
+              apply={async (selected) => {
+                const binding = aiJob.current
+                if (!binding) return false
+                const reply: { ok: boolean } =
+                  await browser.runtime.sendMessage({
+                    type: 'AI_CAPTURE_APPLY',
+                    ...binding,
+                    selected,
+                  })
+                await refresh()
+                return reply.ok
+              }}
+            />
             <CaptureCleanup
               sessionId={state.captureSessionId ?? ''}
               revision={review?.revision ?? 0}

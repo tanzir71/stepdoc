@@ -6,6 +6,7 @@ export default defineConfig({
       'storage.contract.test.ts',
       'auth.contract.test.ts',
       'capture.contract.test.ts',
+      'ai.contract.test.ts',
       `${process.env.STEPDOC_CONTRACT_TARGET ?? 'php'}.contract.test.ts`,
       `${process.env.STEPDOC_CONTRACT_TARGET ?? 'php'}.auth.test.ts`,
       `${process.env.STEPDOC_CONTRACT_TARGET ?? 'php'}.capture.test.ts`,

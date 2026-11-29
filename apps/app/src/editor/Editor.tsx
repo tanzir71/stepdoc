@@ -40,6 +40,15 @@ import { ExportDialog } from '../exports/ExportDialog'
 import './styles.css'
 import type {} from '../extension'
 import { useHostedSession } from '../hosted-session'
+import { AiReview } from '../ai-review'
+import { AiClient, AiClientError } from '@stepdoc/storage/ai'
+import {
+  prepareAiRewrite,
+  validateAiSuggestions,
+  applyAiSuggestions,
+} from '@stepdoc/core/ai'
+import type { AiSuggestions } from '@stepdoc/schema/ai'
+import { hostedConfig } from '../hosted-config'
 
 function Row({
   step,
@@ -223,6 +232,11 @@ function EditorLoaded({
   const conflictDialog = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
   const cleanupDialog = useRef<HTMLDialogElement>(null)
+  const aiSnapshot = useRef<{
+    revision: number
+    version: number
+    suggestions: AiSuggestions
+  } | null>(null)
   const file = useRef<HTMLInputElement>(null)
   const uploadTarget = useRef<string | undefined>(undefined)
   const leave = useRef<(() => void) | undefined>(undefined)
@@ -369,7 +383,9 @@ function EditorLoaded({
         !(await controller.flush())
       )
         throw new Error('save_failed')
-      const processed = await processor.process(image, { format: 'image/png' })
+      const processed = await processor.process(image, {
+        format: 'image/png',
+      })
       if (generation !== imageGeneration.current) return
       const adapter = await getStorage()
       const original = await adapter.putBlob(id, {
@@ -1367,6 +1383,46 @@ function EditorLoaded({
         aria-labelledby="cleanup-heading"
       >
         <h2 id="cleanup-heading">Review suggested step titles</h2>
+        <AiReview
+          source={`${id}:${state.revision}:${guide.version}`}
+          disabled={!active}
+          announce={announce}
+          request={async (signal) => {
+            const config = hostedConfig()
+            if (!config) throw new AiClientError('disabled')
+            const snapshot = controller.snapshot()
+            const prepared = prepareAiRewrite(snapshot.guide.steps)
+            const suggestions = validateAiSuggestions(
+              await new AiClient(config.api).rewrite(prepared.context, signal),
+              prepared.context,
+            )
+            aiSnapshot.current = {
+              revision: snapshot.revision,
+              version: snapshot.guide.version,
+              suggestions,
+            }
+            return suggestions.suggestions
+          }}
+          apply={async (selected) => {
+            const snapshot = aiSnapshot.current,
+              current = controller.snapshot()
+            if (
+              !snapshot ||
+              snapshot.revision !== current.revision ||
+              snapshot.version !== current.guide.version
+            )
+              return false
+            controller.edit((doc) => {
+              doc.steps = applyAiSuggestions(
+                doc.steps,
+                snapshot.suggestions,
+                selected,
+              ).map((row) => row.step)
+            })
+            aiSnapshot.current = null
+            return true
+          }}
+        />
         <p>
           These suggestions use local text rules and captured target metadata.
           Nothing is sent to an AI provider.

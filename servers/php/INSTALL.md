@@ -1,5 +1,13 @@
 # Install StepDoc on PHP shared hosting
 
+Optional [AI cleanup](https://github.com/tanzir71/stepdoc/blob/main/docs/v2/AI.md)
+is off by default. After setup, an owner can configure and enable a provider in
+Settings → AI providers, then explicitly request/review suggestions in the editor
+or paired extension. HTTPS providers require PHP HTTPS stream access; a local
+model must be reachable from the PHP host. Keys are encrypted with a derived key
+from private `auth.key`; preserve it with server backups. AI never processes or
+uploads screenshots. Existing local cleanup and exports work without a provider.
+
 Build locally with `pnpm install --frozen-lockfile`, `pnpm --filter @stepdoc/php setup`,
 then `pnpm build:php`. The build uses the locked PHP dependencies and compiles the
 shared client. The host needs PHP 8.1+, OpenSSL and PDO SQLite; it runs without Node,

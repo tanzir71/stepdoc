@@ -1,5 +1,13 @@
 # Cloudflare Worker
 
+Day 5 adds [private AI settings and reviewed cleanup](../../docs/v2/AI.md).
+AI is off by default. Owners explicitly configure and enable a provider; the
+hosted editor and paired extension request redacted text proposals only.
+Keep `STEPDOC_AUTH_KEY` with private backups: it also protects encrypted provider
+settings. Localhost model endpoints refer to the Worker host, so production
+Workers need a compatible endpoint reachable from Cloudflare. All automated
+qualification uses local stand-ins, without a live provider or deployment.
+
 StepDoc serves the compiled SPA and Storage API v1 from one Hono Worker, with
 D1 for guides, history and authentication, and a private R2 bucket for images.
 Sign-in supports passkeys, recovery codes and an optional Email Service binding.

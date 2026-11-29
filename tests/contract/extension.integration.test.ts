@@ -6,7 +6,9 @@ import {
 } from '@playwright/test'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import AxeBuilder from '@axe-core/playwright'
+import { readFile, writeFile } from 'node:fs/promises'
 import { guideSchema } from '@stepdoc/schema'
 import {
   apiDevicesSchema,
@@ -28,8 +30,53 @@ let smtp:
   | Awaited<ReturnType<typeof smtpFixture>>
   | Awaited<ReturnType<typeof mailBindingFixture>>
 const ownerEmail = 'owner@native-fixture.test'
+let aiRequests = 0
+let aiEndpoint = ''
+const aiProvider = createServer(async (request, response) => {
+  let body = ''
+  for await (const chunk of request) body += String(chunk)
+  const parsed = JSON.parse(body) as {
+    messages: Array<{ role: string; content: string }>
+  }
+  const context = JSON.parse(
+    parsed.messages.find((item) => item.role === 'user')!.content,
+  ) as { steps: object[] }
+  expect(context.steps.length).toBeGreaterThan(0)
+  expect(body.includes('PRIVATE_TYPED_NATIVE_CAPTURE')).toBe(false)
+  expect(JSON.stringify(context).includes('"screenshot"')).toBe(false)
+  expect(body.includes('data:image/')).toBe(false)
+  aiRequests++
+  response.writeHead(200, { 'Content-Type': 'application/json' })
+  response.end(
+    JSON.stringify({
+      choices: [
+        {
+          finish_reason: 'stop',
+          message: {
+            role: 'assistant',
+            content: JSON.stringify({
+              suggestions: [
+                {
+                  kind: 'rewrite',
+                  steps: [1],
+                  title:
+                    aiRequests === 1
+                      ? 'AI-cleaned capture'
+                      : 'AI-cleaned editor',
+                  description: 'Review the next action.',
+                },
+              ],
+            }),
+          },
+        },
+      ],
+    }),
+  )
+})
 interface FixtureBrowserApi {
-  storage: { local: { get(keys: string[]): Promise<Record<string, unknown>> } }
+  storage: {
+    local: { get(keys: string[]): Promise<Record<string, unknown>> }
+  }
   tabs: {
     query(
       query: object,
@@ -39,6 +86,13 @@ interface FixtureBrowserApi {
   windows: { update(id: number, options: object): Promise<unknown> }
 }
 beforeAll(async () => {
+  await new Promise<void>((resolve) =>
+    aiProvider.listen(0, '127.0.0.1', resolve),
+  )
+  const address = aiProvider.address()
+  if (!address || typeof address === 'string')
+    throw new Error('Missing local AI fixture')
+  aiEndpoint = `http://127.0.0.1:${address.port}/v1/`
   if (process.env.STEPDOC_CONTRACT_TARGET === 'worker') {
     const { workerFixture } = await import('./worker-fixture')
     const mail = await mailBindingFixture()
@@ -73,6 +127,7 @@ afterAll(async () => {
   await context?.close()
   await fixture?.close()
   await smtp?.close()
+  await new Promise<void>((resolve) => aiProvider.close(() => resolve()))
 })
 
 it('pairs the real extension to the target, saves a large masked capture with scoped uploads, reopens and revokes its connection', async () => {
@@ -96,8 +151,11 @@ it('pairs the real extension to the target, saves a large masked capture with sc
     const chromeApi = root.chrome as {
       tabs: Record<string, (...args: unknown[]) => Promise<unknown>>
     }
-    const trace: Array<{ label: string; started: number; elapsed?: number }> =
-      []
+    const trace: Array<{
+      label: string
+      started: number
+      elapsed?: number
+    }> = []
     const restore: Array<() => void> = []
     root.restoreCaptureStartupTrace = () => {
       for (const operation of restore) operation()
@@ -204,10 +262,14 @@ it('pairs the real extension to the target, saves a large masked capture with sc
   const panel = await context.newPage()
   await panel.goto(`${origin}/sidepanel.html?view=pair`)
   await browserExpect(panel.locator('[data-sd=pair-server]')).toBeEnabled()
-  const admin = (path: string, method = 'GET') =>
+  const admin = (path: string, method = 'GET', body?: object) =>
     fetch(fixture.server.api + path, {
       method,
-      headers: { Authorization: `Bearer ${fixture.owner.token}` },
+      headers: {
+        Authorization: `Bearer ${fixture.owner.token}`,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      ...(body ? { body: JSON.stringify(body) } : {}),
       signal: AbortSignal.timeout(15000),
     })
   const before = apiDevicesSchema.parse(await (await admin('devices')).json())
@@ -289,7 +351,9 @@ it('pairs the real extension to the target, saves a large masked capture with sc
       console.log('Capture startup metadata', {
         trace: await worker.evaluate(() =>
           (
-            globalThis as unknown as { captureStartupTrace: () => unknown }
+            globalThis as unknown as {
+              captureStartupTrace: () => unknown
+            }
           ).captureStartupTrace(),
         ),
         source: await source.evaluate(() => ({
@@ -351,6 +415,53 @@ it('pairs the real extension to the target, saves a large masked capture with sc
   await browserExpect
     .poll(async () => (await phase())?.phase, { timeout: 20000 })
     .toBe('review')
+  expect(aiRequests).toBe(0)
+  const aiConfigured = await admin('settings/ai', 'PUT', {
+    enabled: true,
+    provider: 'local',
+    model: 'native-fixture-model',
+    baseUrl: aiEndpoint,
+    version: 0,
+  })
+  expect(aiConfigured.status).toBe(200)
+  await aiConfigured.arrayBuffer()
+  await panel.locator('[data-sd=ai-review-open]').click()
+  await panel.locator('[data-sd=ai-review-request]').click()
+  await browserExpect(panel.locator('[data-sd=ai-review-select]')).toBeVisible()
+  expect((await new AxeBuilder({ page: panel }).analyze()).violations).toEqual(
+    [],
+  )
+  await browserExpect(panel.locator('[data-sd=ai-review-apply]')).toBeDisabled()
+  await panel.locator('[data-sd=ai-review-select]').check()
+  await panel.locator('[data-sd=ai-review-apply]').click()
+  await browserExpect(
+    panel.getByRole('dialog', { name: 'Review AI suggestions' }),
+  )
+    .not.toBeVisible()
+    .catch(async (error) => {
+      const metadata = await worker.evaluate(async () => {
+        const api = (globalThis as unknown as { chrome: FixtureBrowserApi })
+          .chrome
+        const state = await api.storage.local.get([
+          'captureReview',
+          'capturedSteps',
+          'steps',
+        ])
+        return {
+          phase: performance
+            .getEntriesByName('stepdoc:capture:review')
+            .map((entry) => (entry as PerformanceMark).detail)
+            .filter((value) => typeof value === 'string')
+            .slice(-1),
+          revision: (state.captureReview as { revision?: number })?.revision,
+          count: (state.capturedSteps as unknown[])?.length,
+          images: (state.steps as unknown[])?.length,
+        }
+      })
+      console.log('AI apply acknowledgement metadata', metadata)
+      throw error
+    })
+  expect(aiRequests).toBe(1)
   const retained = await worker.evaluate(async () => {
     const api = (globalThis as unknown as { chrome: FixtureBrowserApi }).chrome
     const state = await api.storage.local.get([
@@ -406,7 +517,9 @@ it('pairs the real extension to the target, saves a large masked capture with sc
       console.log('Save boundary metadata', {
         trace: await worker.evaluate(() =>
           (
-            globalThis as unknown as { captureStartupTrace: () => unknown }
+            globalThis as unknown as {
+              captureStartupTrace: () => unknown
+            }
           ).captureStartupTrace(),
         ),
         hasEditor: context!
@@ -471,6 +584,116 @@ it('pairs the real extension to the target, saves a large masked capture with sc
   await browserExpect(editor.locator('[data-sd=auth-continue]')).toBeEnabled()
   await editor.locator('[data-sd=auth-continue]').click()
   await browserExpect(editor.locator('[data-sd=step-title]')).toBeVisible()
+  await editor.locator('[data-sd=ai-cleanup]').click()
+  await editor.locator('[data-sd=ai-review-open]').click()
+  await editor.locator('[data-sd=ai-review-request]').click()
+  await browserExpect(
+    editor.locator('[data-sd=ai-review-select]'),
+  ).toBeVisible()
+  expect((await new AxeBuilder({ page: editor }).analyze()).violations).toEqual(
+    [],
+  )
+  await editor.locator('[data-sd=ai-review-select]').check()
+  await editor.locator('[data-sd=ai-review-apply]').click()
+  await editor.locator('[data-sd=cleanup-cancel]').click()
+  await browserExpect(editor.locator('[data-sd=step-title]')).toHaveValue(
+    'AI-cleaned editor',
+  )
+  await editor.keyboard.press('Control+s')
+  await browserExpect(
+    editor.locator('[data-sd=editor-save-status]'),
+  ).toContainText('Saved ·')
+  expect(aiRequests).toBe(2)
+  const settings = await context.newPage()
+  await settings.setViewportSize({ width: 1440, height: 900 })
+  await settings.goto(fixture.server.origin + '/tools/settings/ai')
+  await browserExpect(
+    settings.locator('[data-sd=ai-settings-model]'),
+  ).toHaveValue('native-fixture-model')
+  await browserExpect(
+    settings.locator('[data-sd=ai-settings-key]'),
+  ).toHaveValue('')
+  expect(
+    (await settings.locator('.ai-provider-card').boundingBox())?.width,
+  ).toBe(380)
+  const contextIcon = settings.locator('[data-asset=ai-context]')
+  expect(await contextIcon.boundingBox()).toMatchObject({
+    width: 18,
+    height: 18,
+  })
+  const iconUrl = await contextIcon.evaluate(
+    (node) =>
+      getComputedStyle(node)
+        .getPropertyValue('--sd-icon-image')
+        .match(/url\(["']?(.*?)["']?\)/)?.[1],
+  )
+  expect(iconUrl).toBeTruthy()
+  const iconResponse = await settings.request.get(
+    new URL(iconUrl!, settings.url()).href,
+  )
+  expect(iconResponse.status()).toBe(200)
+  expect((await iconResponse.body()).byteLength).toBeGreaterThan(100)
+  expect(
+    (await new AxeBuilder({ page: settings }).analyze()).violations,
+  ).toEqual([])
+  await settings
+    .locator('[data-sd=ai-settings-model]')
+    .fill('native-configured-model')
+  const settingSaved = settings.waitForResponse(
+    (reply) =>
+      reply.url().endsWith('/settings/ai') &&
+      reply.request().method() === 'PUT' &&
+      reply.status() === 200,
+  )
+  await settings.locator('[data-sd=ai-settings-save]').click()
+  await settingSaved
+  await browserExpect(
+    settings.locator('[data-sd=ai-settings-status]'),
+  ).toHaveText('AI provider settings saved.')
+  await settings.reload()
+  await browserExpect(
+    settings.locator('[data-sd=ai-settings-model]'),
+  ).toHaveValue('native-configured-model')
+  for (const mode of ['light', 'dark', 'mobile']) {
+    await settings.evaluate((theme) => {
+      document.documentElement.dataset.theme =
+        theme === 'dark' ? 'dark' : 'light'
+    }, mode)
+    if (mode === 'mobile')
+      await settings.setViewportSize({ width: 390, height: 844 })
+    expect(
+      await settings.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    expect(
+      (await new AxeBuilder({ page: settings }).analyze()).violations,
+    ).toEqual([])
+    if (
+      !process.env.STEPDOC_CONTRACT_TARGET ||
+      process.env.STEPDOC_CONTRACT_TARGET === 'php'
+    ) {
+      let tree = await settings.locator('body').ariaSnapshot()
+      tree = tree.replaceAll(aiEndpoint, '<provider-api>')
+      const treePath = new URL(
+        `../../docs/v2/screens/w10-ai-${mode}.aria.txt`,
+        import.meta.url,
+      )
+      if (process.env.STEPDOC_UPDATE_SCREENS === '1')
+        await writeFile(treePath, tree + '\n')
+      else
+        expect(tree + '\n').toBe(
+          (await readFile(treePath, 'utf8')).replaceAll('\r\n', '\n'),
+        )
+      await settings.screenshot({
+        fullPage: true,
+        path: fileURLToPath(
+          new URL(`../../docs/v2/screens/w10-ai-${mode}.png`, import.meta.url),
+        ),
+      })
+    }
+  }
+  await settings.close()
   await browserExpect(
     editor.locator('[data-sd=canvas-image] img'),
   ).toBeVisible()

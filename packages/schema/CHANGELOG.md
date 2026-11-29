@@ -5,6 +5,16 @@
 Wire identifier: `stepdoc/guide@1`. Guide `version` is its optimistic-concurrency
 revision, not the schema version.
 
+Day 5 adds public AI settings/write projections and an ordinal-only rewrite
+payload to the existing reserved Storage API endpoints, consistently across
+PHP/Worker/Node. Generated `docs/v2/ai-api.schema.json` serves the PHP validator
+and OpenAPI references, with a drift test. A control-character regex now uses
+equivalent `\\x` escapes supported by both JavaScript and PHP/Opis. Capture AI
+commands carry only private request/session/revision bindings and selected
+proposal ordinals. No guide fields or defaults change; guide@1 remains 0.1.0
+and requires no persisted-guide migration. Node's separate additive settings
+grant migration preserves all existing v1/v2 data and workspace RLS.
+
 M12 adds a bounded private token-creation input and device/pairing response types
 for the existing Storage API routes. No guide fields, persisted defaults, wire
 identifier or endpoint contract changes; no migration/version bump is needed.

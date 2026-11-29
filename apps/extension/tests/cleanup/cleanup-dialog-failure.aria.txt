@@ -8,6 +8,7 @@
   - textbox "Guide title": Reviewed workflow
   - paragraph: Suggested from the page origin. Edit before saving.
   - text: 3 steps 3 masks applied 0 unclear
+  - button "AI cleanup"
   - complementary "3 clean-up suggestions":
     - heading "3 clean-up suggestions" [level=2]
     - button "Apply"

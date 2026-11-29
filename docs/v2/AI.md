@@ -1,18 +1,19 @@
 # Shared AI rewrite provider pipeline
 
-Implemented on 28 Nov 2026 as the provider prerequisite for M11/M15. This is an
-operational shared library, with real HTTP requests verified against local
-provider stand-ins. The application settings, private credential persistence,
-Storage API handlers and W03/E04 UI integration remain open. The existing
-offline cleanup review remains the available application feature.
+The shared provider pipeline was implemented on 28 Nov 2026. Day 5 (30 Nov)
+connects it to private PHP, Cloudflare and Node settings and explicit reviewed
+requests in the hosted editor and paired extension. AI is off by default.
+Automated checks use local provider stand-ins only; no live AI API is called.
+Browser-only recording, local cleanup and exports remain available offline.
 
 `@stepdoc/core/ai` exports `prepareAiRewrite`, `rewriteWithAi`,
 `validateAiSuggestions` and `AiRewriteError`. `@stepdoc/schema/ai` owns the
 internal text context, proposal/config schemas, provider envelope projections,
-JSON Schema for structured output, and resource limits. These are not new guide
-fields or a public `/ai/rewrite` payload. The reserved public endpoints are
-unchanged; their contract and all three implementations must be completed
-together when integrated.
+JSON Schema for structured output, and resource limits. These are not new
+guide fields. The existing `/settings/ai` and `/ai/rewrite` endpoints now use
+the strict shared projections documented in Storage API v1. Generated JSON
+Schema in `docs/v2/ai-api.schema.json` keeps PHP and OpenAPI aligned with Zod;
+the schema unit gate detects drift. No guide@1 migration or identifier change.
 
 ## Client preparation and server invocation
 
@@ -42,8 +43,41 @@ Private configuration contains `provider`, an owner-selected `model`, and an
 an optional key, HTTPS, or HTTP on loopback. Supply a complete API base such as
 `http://127.0.0.1:11434/v1/`; prefixes are retained. URL credentials, query,
 fragment, backslash/control characters and encoded path separators are rejected.
-Settings authorization, encryption at rest and server egress policy remain the
-responsibility of the server integration; this library does not persist keys.
+All three servers enforce owner/admin configuration writes. Editors and paired
+capture credentials may request suggestions; viewers cannot. Settings use
+AES-256-GCM with random nonces, a workspace-bound authenticated context and an
+HKDF-derived key from the private authentication key. Only encrypted settings
+enter workspace storage/backups. HTTP responses contain enabled/provider/model/
+base URL, key presence and a version, never a key or ciphertext. The version
+prevents overwriting concurrent changes; an omitted key is retained only for the
+same provider/endpoint, while null explicitly removes it. Disable AI before
+removing a key required by a hosted provider. Preserve the private authentication
+key with backups; replacing it makes old provider settings unreadable.
+
+Open Settings → AI providers on your own server. Choose the provider and model,
+enter a key or local endpoint, explicitly enable, and save. Saving/testing the
+configuration sends no document to a provider. Compatible/local API base URLs
+are resolved by the server: localhost refers to that host, not your browser.
+A production Cloudflare Worker needs an endpoint reachable from Cloudflare.
+Provider URLs are never accepted from an editor/rewrite request. Fixed provider
+HTTPS hosts or an explicitly owner-configured endpoint are used, without URL
+credentials, redirects, cookies or forwarded user authentication.
+
+In the hosted editor, Clean up → AI cleanup opens `?ai=review`; in the extension,
+AI cleanup uses the privately paired server. Request suggestions explicitly and
+select the proposals to apply. The review defaults to no selected changes.
+Cancellation, source revisions, settings changes and revoked credentials fence
+late results. Extension proposals remain private in memory and can be applied
+for at most five minutes; worker restart requires a new request. Neither suggestions nor context
+enter capture state, guides, history, exports or audit logs. Only approved prose
+and derived manual/check steps become ordinary guide data. Merges retain the
+first source image and checks reuse recorded expectations; model output cannot
+author replay actions, values or verification. The editor retains normal undo,
+optimistic save/conflict handling and unlimited saved history.
+
+Each backend permits ten rewrite attempts per workspace/minute. Invalid input,
+provider failure and malformed output return fixed errors without provider text.
+The same shared HTTP/native-extension scenarios run against all three targets.
 
 ## Proposals and transport boundaries
 
@@ -69,7 +103,9 @@ Successful prose is rechecked for detected sensitive text and the active key.
 | Provider output tokens         |                           4,096 |
 | Request and body-read deadline |                      30 seconds |
 
-There is one attempt, with no retries, redirects, cookies or referrer. OpenAI
+There is one attempt, with no retries, redirects, cookies or referrer. Workers
+uses its supported `manual` redirect mode and the transport rejects 3xx replies;
+the shared contracts prove no request reaches a redirect destination. OpenAI
 uses Responses with `store: false` and strict JSON Schema output. Anthropic
 uses Messages with the documented `2026-10-21` version and bearer authentication.
 Compatible/local providers use Chat Completions JSON mode. No tool, file or

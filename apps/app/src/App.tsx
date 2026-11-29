@@ -36,14 +36,23 @@ import { resetStorage } from './repository'
 import { useHostedSession } from './hosted-session'
 
 const Editor = lazy(() =>
-  import('./editor/Editor').then((module) => ({ default: module.Editor })),
+  import('./editor/Editor').then((module) => ({
+    default: module.Editor,
+  })),
 )
 const DevicesSettings = lazy(() =>
-  import('./devices').then((module) => ({ default: module.DevicesSettings })),
+  import('./devices').then((module) => ({
+    default: module.DevicesSettings,
+  })),
 )
 const StorageSettings = lazy(() =>
   import('./storage-settings').then((module) => ({
     default: module.StorageSettings,
+  })),
+)
+const AiSettingsPage = lazy(() =>
+  import('./ai-settings').then((module) => ({
+    default: module.AiSettingsPage,
   })),
 )
 
@@ -188,7 +197,7 @@ export function App() {
     )
   return (
     <div
-      className={`app-shell ${preferences.collapsed ? 'app-compact' : ''} ${pathname === '/settings/devices' || pathname === '/settings/storage' ? 'device-settings-shell' : ''}`}
+      className={`app-shell ${preferences.collapsed ? 'app-compact' : ''} ${['/settings/devices', '/settings/storage', '/settings/ai'].includes(pathname ?? '') ? 'device-settings-shell' : ''}`}
       onClick={intercept}
     >
       <a className="skip-link" href="#main">
@@ -335,7 +344,8 @@ export function App() {
         </nav>
         <div className="sidebar-fill" />
         {pathname === '/settings/devices' ||
-        pathname === '/settings/storage' ? (
+        pathname === '/settings/storage' ||
+        pathname === '/settings/ai' ? (
           <NavItem
             data-sd="nav-settings"
             href={appHref(pathname)}
@@ -437,6 +447,19 @@ export function App() {
               }
             >
               <StorageSettings search={search} />
+            </Suspense>
+          </RouteBoundary>
+        ) : pathname === '/settings/ai' ? (
+          <RouteBoundary>
+            <Suspense
+              fallback={
+                <main id="main" tabIndex={-1}>
+                  <h1>AI providers</h1>
+                  <p role="status">Loading settings…</p>
+                </main>
+              }
+            >
+              <AiSettingsPage />
             </Suspense>
           </RouteBoundary>
         ) : pathname === '/settings/general' ? (

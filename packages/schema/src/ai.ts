@@ -66,7 +66,7 @@ export const aiProviderConfigSchema = z.strictObject({
     .trim()
     .min(1)
     .max(200)
-    .regex(/^[^\u0000-\u001f\u007f]+$/),
+    .regex(/^[^\x00-\x1f\x7f]+$/),
   apiKey: z
     .string()
     .min(1)
@@ -76,6 +76,45 @@ export const aiProviderConfigSchema = z.strictObject({
   baseUrl: z.string().min(1).max(2048).optional(),
 })
 export type AiProviderConfig = z.output<typeof aiProviderConfigSchema>
+
+// Public Storage API projections. Never return the key, ciphertext or source IDs.
+export const aiSettingsSchema = z.strictObject({
+  enabled: z.boolean(),
+  provider: aiProviderConfigSchema.shape.provider,
+  model: z.string().max(200),
+  baseUrl: z.string().max(2048).optional(),
+  hasKey: z.boolean(),
+  version: z.number().int().min(0),
+})
+export const aiSettingsWriteSchema = aiProviderConfigSchema
+  .omit({ apiKey: true })
+  .extend({
+    apiKey: aiProviderConfigSchema.shape.apiKey.unwrap().nullable().optional(),
+    version: z.number().int().min(0),
+  })
+export type AiSettings = z.output<typeof aiSettingsSchema>
+export type AiSettingsWrite = z.output<typeof aiSettingsWriteSchema>
+
+const captureBinding = {
+  sessionId: z.string().uuid(),
+  revision: z.number().int().min(0),
+  jobId: z.string().uuid(),
+}
+export const captureAiCommandSchema = z.discriminatedUnion('type', [
+  z.strictObject({
+    type: z.literal('AI_CAPTURE_PROPOSE'),
+    ...captureBinding,
+  }),
+  z.strictObject({
+    type: z.literal('AI_CAPTURE_CANCEL'),
+    ...captureBinding,
+  }),
+  z.strictObject({
+    type: z.literal('AI_CAPTURE_APPLY'),
+    ...captureBinding,
+    selected: z.array(z.number().int().min(0).max(99)).min(1).max(100),
+  }),
+])
 
 // All fields required, no additional properties: supported provider JSON subset.
 export const aiSuggestionsJsonSchema = {
@@ -96,10 +135,21 @@ export const aiSuggestionsJsonSchema = {
             type: 'array',
             minItems: 1,
             maxItems: AI_LIMITS.steps,
-            items: { type: 'integer', minimum: 1, maximum: AI_LIMITS.steps },
+            items: {
+              type: 'integer',
+              minimum: 1,
+              maximum: AI_LIMITS.steps,
+            },
           },
-          title: { type: 'string', minLength: 1, maxLength: AI_LIMITS.title },
-          description: { type: 'string', maxLength: AI_LIMITS.description },
+          title: {
+            type: 'string',
+            minLength: 1,
+            maxLength: AI_LIMITS.title,
+          },
+          description: {
+            type: 'string',
+            maxLength: AI_LIMITS.description,
+          },
         },
       },
     },

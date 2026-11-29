@@ -67,6 +67,10 @@ export async function buildPhp({
     })
     await mkdir(join(directory, 'schema'))
     await cp(
+      join(workspace, 'docs/v2/ai-api.schema.json'),
+      join(directory, 'schema/ai-api.schema.json'),
+    )
+    await cp(
       join(workspace, 'docs/v2/guide.schema.json'),
       join(directory, 'schema/guide.schema.json'),
     )
@@ -82,9 +86,9 @@ export async function buildPhp({
     )
     const files = {}
     async function inventory(folder, prefix = '') {
-      for (const entry of (
-        await readdir(folder, { withFileTypes: true })
-      ).sort((a, b) => a.name.localeCompare(b.name))) {
+      for (const entry of (await readdir(folder, { withFileTypes: true })).sort(
+        (a, b) => a.name.localeCompare(b.name),
+      )) {
         const name = prefix + entry.name
         if (entry.isSymbolicLink())
           throw new Error('Distribution contains a symbolic link')
@@ -96,9 +100,7 @@ export async function buildPhp({
               name,
             )
           )
-            throw new Error(
-              'Private runtime state entered the distribution',
-            )
+            throw new Error('Private runtime state entered the distribution')
           files[name] = createHash('sha256')
             .update(await readFile(join(folder, entry.name)))
             .digest('hex')

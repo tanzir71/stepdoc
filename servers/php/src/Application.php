@@ -110,6 +110,10 @@ final class Application
         }
         $token = $this->sessions->authenticate();
         $workspace = $token['workspace_id'];
+        if ($relative === 'settings/ai' || $relative === 'ai/rewrite') {
+            if (!in_array($method, $relative === 'settings/ai' ? ['GET', 'PUT'] : ['POST'], true)) throw new ApiError('method_not_allowed', 405);
+            self::json((new Ai($this->db, $this->authState, $this->sessions))->handle($token, $method, $method === 'GET' ? null : $this->body()));
+        }
         if ($relative === 'sessions') {
             if ($method !== 'POST') throw new ApiError('method_not_allowed', 405);
             Tokens::requireScope($token, 'capture:write');

@@ -1,0 +1,52 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary "Workspace navigation":
+  - link "StepDoc library":
+    - /url: /
+  - button "Collapse navigation" [expanded]
+  - button "Browser storage details":
+    - strong: This browser
+  - button "Search guides Ctrl K"
+  - navigation "Workspace":
+    - link "Library 0":
+      - /url: /
+    - link "Collections 0":
+      - /url: /?collections=1
+    - link "Drafts 0":
+      - /url: /?status=draft
+    - link "Published":
+      - /url: /?status=published
+    - link "Archived":
+      - /url: /?status=archived
+  - paragraph: Collections
+  - navigation "Collections": No collections yet
+  - link "Settings":
+    - /url: /settings/ai
+  - strong: You
+  - button "General settings"
+- navigation "Settings":
+  - heading "Settings" [level=2]
+  - link "General":
+    - /url: /settings/general
+  - button "Members & sign-in" [disabled]
+  - link "Devices & tokens":
+    - /url: /settings/devices
+  - link "Storage & deploy":
+    - /url: /settings/storage
+  - button "Publishing" [disabled]
+  - link "AI providers":
+    - /url: /settings/ai
+  - button "Redaction policy" [disabled]
+  - button "Branding" [disabled]
+  - button "Agent access" [disabled]
+  - button "Audit log" [disabled]
+- banner:
+  - heading "AI providers" [level=1]
+  - paragraph: Optional text suggestions. Nothing is sent until you request a review.
+- main:
+  - heading "Connect to your own server" [level=2]
+  - paragraph: Provider keys stay on your PHP, Cloudflare or Node server. Browser-only capture, local cleanup and exports remain available offline.
+  - status
+- status
+- contentinfo:
+  - button "Activity"

@@ -15,6 +15,7 @@
   "dependencies": {
     "@simplewebauthn/server": "14.1.0",
     "@stepdoc/schema": "workspace:*",
+    "@stepdoc/core": "workspace:*",
     "@stepdoc/storage": "workspace:*",
     "hono": "4.13.23",
     "zod": "4.0.17"

@@ -6,14 +6,12 @@ const target =
   process.argv.find((value) => value.startsWith('--target='))?.slice(9) || 'php'
 if (!['php', 'worker', 'node'].includes(target))
   throw new Error('Expected --target=php|worker|node')
-if (target === 'node')
-  throw new Error(`The ${target} contract launcher is not implemented yet`)
 const require = createRequire(import.meta.url)
 const cli = join(dirname(require.resolve('vitest/package.json')), 'vitest.mjs')
-async function run(args, cwd) {
+async function run(args, cwd, extraEnv = {}) {
   const child = spawn(process.execPath, args, {
     cwd,
-    env: { ...process.env, STEPDOC_CONTRACT_TARGET: target },
+    env: { ...process.env, ...extraEnv, STEPDOC_CONTRACT_TARGET: target },
     stdio: 'inherit',
     windowsHide: true,
   })
@@ -42,14 +40,25 @@ const vite = join(
 const built =
   target === 'php' || target === 'worker'
     ? await run([vite, 'build'], new URL('../../apps/app/', import.meta.url))
-    : 0
+    : await run(
+        [
+          createRequire(
+            new URL('../../apps/web/package.json', import.meta.url),
+          ).resolve('next/dist/bin/next'),
+          'build',
+        ],
+        new URL('../../apps/web/', import.meta.url),
+        { STEPDOC_TEST_MODE: '1', NEXT_TELEMETRY_DISABLED: '1' },
+      )
 process.exitCode =
   built ||
   (await run(
     [
       cli,
       'run',
-      ...(target === 'worker' ? ['--config', 'vitest.worker.config.ts'] : []),
+      ...(target === 'worker' || target === 'node'
+        ? ['--config', `vitest.${target}.config.ts`]
+        : []),
     ],
     new URL('./', import.meta.url),
   ))

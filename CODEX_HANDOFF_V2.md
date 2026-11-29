@@ -354,7 +354,7 @@ Work strictly in order; a milestone is done when every criterion passes and its 
 **M18+ — Refinement loop** (as v1 §6 M8): audit one area per run against §10 and Figma, fix the worst gap, add a regression test. Backlog seeds: Safari build, OIDC/SAML add-on, translation (BYO key), analytics dashboard, BookStack/Wiki.js/Docmost export.
 
 ## 15. Loop protocol (every run)
-Owner update, 29 Nov 2026: the approved seven-package release plan takes priority over milestone order. Days 1 and 2 (Cloudflare storage, sign-in, extension pairing and capture ingestion) are delivered. Ask before starting Day 3. This package boundary overrides "never pause to ask" below; it does not introduce owner testing or approvals within an authorized package. Commit/push directly to main without a PR.
+Owner update, 29 Nov 2026: the approved seven-package release plan takes priority over milestone order. Days 1–3 (Cloudflare workflow and Node storage foundation) are delivered. Ask before starting Day 4. This package boundary overrides "never pause to ask" below; it does not introduce owner testing or approvals within an authorized package. Commit/push directly to main without a PR.
 
 1. Read `AGENTS.md`, this file, then `PROGRESS_V2.md`. Use branch `main` per §0 (initial `v2` setup and rename are already complete). On a first run without progress tracking, create `PROGRESS_V2.md` with, in this order: a **Milestones** table (M9–M17: status · date · summary · commit), the M9–M17 checklist from §14, `## Owner later (non-blocking)`, `## Backlog`, `## Deviations`, `## Run log`, and `## Defaults in use` copied from §16.
 2. Pick the first unchecked criterion in the earliest incomplete milestone (split big ones into sub-boxes first).

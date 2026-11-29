@@ -16,6 +16,8 @@ Contributors can run `pnpm install --frozen-lockfile` and `pnpm build:extension`
 
 The [Cloudflare Worker](servers/worker/README.md) serves the hosted app with passkey/recovery/optional-email sign-in, extension pairing, scoped capture uploads, D1 guide/history storage and private R2 images. Local first-owner setup works without email. Run `pnpm test:contract --target=worker` and `pnpm --filter @stepdoc/contract test:worker:extension` for actual local bindings, browser sign-in and loaded-extension checks.
 
+The [Node storage foundation](apps/web/STORAGE_V2.md) adds Storage API v1 guide/history/private-image routes to Next.js, backed by a separate Postgres schema and private Supabase Storage. It includes scoped hashed tokens, row policies, local administration and actual local Postgres/Next restart checks. Run `pnpm test:contract --target=node`. Node browser sign-in, extension pairing/capture ingestion, the hosted v2 SPA and v1 migration remain later packages; the existing v1 app stays private.
+
 ## Legacy v1 reference
 
 The setup and product documentation below describe the shipped v1 app, available with `pnpm dev:legacy`, until the v2 targets reach parity.

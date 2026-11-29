@@ -1,7 +1,7 @@
 {
   "format": "stepdoc/extension-distribution@1",
   "version": "0.2.2",
-  "sourceSha256": "74426736178a59fb75d53c5f34d160dfc221f06c6384253abbc493cbf051bcf4",
+  "sourceSha256": "923ff6e2ec34c76c5bd4895a02368e771c6e00e6e8c5632d77954c2d69192490",
   "browsers": {
     "chrome": {
       "file": "stepdoc-chrome.zip",

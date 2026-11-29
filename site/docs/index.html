@@ -135,9 +135,10 @@ pnpm build:extension</code></pre>
         <p>
           StepDoc v2 uses the same static app and Storage API across the
           following targets. Browser-only mode and the PHP/Cloudflare sign-in,
-          pairing and capture workflows have automated local coverage. The Node
-          v2 target, collaboration and MCP services remain in development. Live
-          host provisioning is separate from these checks.
+          pairing and capture workflows have automated local coverage. Node's
+          v2 storage API foundation also has local coverage; its sign-in and
+          capture integration, collaboration and MCP remain in development.
+          Live host provisioning is separate from these checks.
         </p>
         <div class="docs-targets">
           <article id="php">
@@ -168,14 +169,14 @@ pnpm build:extension</code></pre>
           <article id="node">
             <h3>Node + Postgres</h3>
             <p>
-              The existing v1 Next.js/Supabase app remains in the repository.
-              The v2 target will serve the static app and Storage API v1. Keep
-              the v1 editor/API private; it is a single-user internal tool
-              without account authentication. Read the repository setup
-              instructions before running it.
+              The v2 Storage API foundation supports guide storage, history,
+              private unchanged images and scoped tokens through Next.js and a
+              separate Postgres schema. It has actual local database/restart
+              coverage. Sign-in, pairing, capture ingestion and the hosted v2
+              app remain later work. Keep the existing v1 editor/API private.
             </p>
-            <a href="https://github.com/tanzir71/stepdoc#readme"
-              >Repository setup instructions</a
+            <a href="https://github.com/tanzir71/stepdoc/blob/main/apps/web/STORAGE_V2.md"
+              >Node storage setup and local verification</a
             >
           </article>
           <article id="pages">

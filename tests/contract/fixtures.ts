@@ -27,5 +27,9 @@ export async function provision(
     const { workerFixture } = await import('./worker-fixture')
     return workerFixture(options)
   }
+  if (target === 'node') {
+    const { nodeFixture } = await import('./node-fixture')
+    return nodeFixture(options)
+  }
   throw new Error(`The ${target} contract fixture is not implemented yet`)
 }

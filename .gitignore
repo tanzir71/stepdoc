@@ -12,6 +12,7 @@ playwright-report
 .wrangler
 .dev.vars*
 servers/worker/.env*
+apps/web/supabase/.temp/
 
 .vercel
 servers/php/vendor/

@@ -8,7 +8,8 @@
     "test:worker:extension": "pnpm --filter @stepdoc/extension build -b chrome && vitest run --config vitest.worker-extension.config.ts",
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit"
+    "build": "tsc --noEmit",
+    "test:node": "node run.mjs --target=node"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.0",

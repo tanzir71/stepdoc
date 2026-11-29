@@ -6,9 +6,44 @@ export async function authFixture() {
   const target = process.env.STEPDOC_CONTRACT_TARGET ?? 'php'
   if (target === 'worker') return workerAuthFixture()
   if (target === 'php') return phpAuthFixture()
+  if (target === 'node') return nodeAuthFixture()
   throw new Error(
     `The ${target} authentication provisioner is not implemented yet`,
   )
+}
+export async function nodeAuthFixture() {
+  const { nodeFixture } = await import('./node-fixture')
+  const smtp = await smtpFixture()
+  try {
+    const fixture = await nodeFixture({
+      hostname: 'localhost',
+      smtpPort: smtp.port,
+      maxUploadBytes: 16 * 1024 * 1024,
+    })
+    try {
+      const owner = await fixture.member('owner@fixture.test', 'owner'),
+        editor = await fixture.member('editor@fixture.test', 'editor'),
+        viewer = await fixture.member('viewer@fixture.test', 'viewer')
+      return {
+        ...fixture,
+        smtp,
+        members: { owner, editor, viewer },
+        close: async () => {
+          try {
+            await fixture.close()
+          } finally {
+            await smtp.close()
+          }
+        },
+      }
+    } catch (error) {
+      await fixture.close()
+      throw error
+    }
+  } catch (error) {
+    await smtp.close()
+    throw error
+  }
 }
 export async function workerAuthFixture() {
   const { workerFixture } = await import('./worker-fixture')

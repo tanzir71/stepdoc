@@ -76,7 +76,7 @@ Agents drive this app through the accessibility tree. Treat these as acceptance 
 
 ## Working style
 
-- Owner update, 2026-11-29: Days 1–3 (Cloudflare workflow and Node storage foundation) are delivered. Ask before starting Day 4 or another package. This approval boundary supersedes automatic continuation between packages; automated testing and routine implementation proceed without owner involvement within an approved package. Commit/push directly to `main`, without a PR.
+- Owner update, 2026-11-29: Days 1–4 are delivered. Day 4 Node sign-in, extension pairing and capture ingestion passed local verification for direct `main` delivery without a PR. Ask before Day 5 or another package; it is not yet authorized. This approval boundary supersedes automatic continuation between packages; automated testing and routine implementation proceed without owner involvement within an approved package.
 
 - Follow the loop protocol in CODEX_HANDOFF_V2.md §15: one unit of work per run, verify, record in PROGRESS_V2.md, commit, push `main` directly without a PR.
 - Conventional commits. No `any`, no unexplained `@ts-ignore`.

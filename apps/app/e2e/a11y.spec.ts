@@ -95,17 +95,35 @@ test('empty, search-empty and creation/activity dialogs are accessible', async (
 })
 
 test('unavailable browser storage is accessible', async ({ page }) => {
-  await page.addInitScript(() =>
-    Object.defineProperty(window, 'indexedDB', { get: () => undefined }),
-  )
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'indexedDB', { get: () => undefined })
+    navigator.storage.estimate = async () => ({
+      usage: 0,
+      quota:
+        Number(sessionStorage.getItem('stepdoc-test-quota') ?? 4066) *
+        1024 *
+        1024,
+    })
+  })
   await prepare(page, false)
   await audit(page, 'storage-error')
-  await page.goto('/settings/storage')
-  await hook(page, 'storage-check').click()
-  await expect(page.getByRole('alert')).toContainText(
-    'Checks could not be refreshed',
-  )
-  await audit(page, 'storage-settings-unavailable')
+  for (const megabytes of [4066, 4066.5]) {
+    await page.evaluate(
+      (value) => sessionStorage.setItem('stepdoc-test-quota', String(value)),
+      megabytes,
+    )
+    await page.goto('/settings/storage')
+    await hook(page, 'storage-check').click()
+    await expect(page.getByRole('alert')).toContainText(
+      'Checks could not be refreshed',
+    )
+    await expect(
+      page.getByText(`0 KB of ${megabytes} MB · browser estimate`, {
+        exact: true,
+      }),
+    ).toBeVisible()
+    await audit(page, 'storage-settings-unavailable')
+  }
 })
 
 test('loading guides exposes an accessible busy state', async ({ page }) => {

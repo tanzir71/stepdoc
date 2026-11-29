@@ -9,7 +9,8 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "build": "tsc --noEmit",
-    "test:node": "node run.mjs --target=node"
+    "test:node": "node run.mjs --target=node",
+    "test:node:extension": "pnpm --filter @stepdoc/extension build -b chrome && vitest run --config vitest.node-extension.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.11.0",

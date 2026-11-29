@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { nodeFixture } from './node-fixture'
 import { Database, databasePool } from '../../apps/web/src/storage-v2/database'
 import { hash } from '../../apps/web/src/storage-v2/config'
@@ -55,7 +55,7 @@ async function create(id: string) {
   expect(response.status).toBe(201)
   return guideSchema.parse(await response.json())
 }
-function upload(id: string) {
+function upload(id: string, token = fixture.owner.token) {
   const body = new FormData()
   body.set(
     'file',
@@ -64,7 +64,7 @@ function upload(id: string) {
   )
   body.set('stepId', 'first-step')
   body.set('kind', 'rendered')
-  return call(`guides/${id}/blobs`, { method: 'POST', body })
+  return call(`guides/${id}/blobs`, { method: 'POST', body }, token)
 }
 async function fail(response: Response, status: number, code: string) {
   expect(response.status).toBe(status)
@@ -101,7 +101,38 @@ afterAll(async () => {
 })
 
 describe('native Node/Postgres storage boundaries', () => {
-  it('advertises only foundation capabilities and keeps private configuration and local administration outside HTTP', async () => {
+  it('creates a private authentication key without printing it or overwriting an existing key', async () => {
+    const path = join(fixture.directory, 'generated.dev.vars'),
+      env = { ...process.env }
+    for (const name of Object.keys(env))
+      if (/^STEPDOC_/.test(name)) delete env[name]
+    async function createKey() {
+      const pending = execute(
+        process.execPath,
+        [
+          require.resolve('tsx/cli'),
+          join(web, 'scripts/storage-admin.ts'),
+          'auth-key:create',
+          '--auth-key-file',
+          path,
+        ],
+        { cwd: web, env, encoding: 'utf8', timeout: 20000, windowsHide: true },
+      )
+      pending.child.stdin?.end('{}')
+      return pending
+    }
+    const receipt = await createKey(),
+      original = await readFile(path, 'utf8')
+    expect(JSON.parse(receipt.stdout)).toEqual({ created: true })
+    expect(/^STEPDOC_AUTH_KEY=[a-f0-9]{64}\n$/.test(original)).toBe(true)
+    const duplicate = await createKey().then(
+      () => ({ failed: false }),
+      () => ({ failed: true }),
+    )
+    expect(duplicate.failed).toBe(true)
+    expect((await readFile(path, 'utf8')) === original).toBe(true)
+  })
+  it('advertises implemented capabilities and keeps private configuration, legacy routes and local administration outside HTTP', async () => {
     const response = await call('health', {}, '')
     expect(response.status).toBe(200)
     expect(await response.json()).toMatchObject({
@@ -109,25 +140,25 @@ describe('native Node/Postgres storage boundaries', () => {
       capabilities: {
         passkeys: false,
         emailCodes: false,
-        captureBlobUpload: false,
+        captureBlobUpload: true,
         members: false,
         mcp: false,
         publicLinks: false,
       },
     })
-    for (const path of [
-      'admin',
-      'tokens',
-      'auth/session',
-      'pairing/codes',
-      'sessions',
-    ])
-      await fail(await call(path), 404, 'not_found')
+    await fail(await call('admin'), 404, 'not_found')
+    await fail(await call('auth/session'), 401, 'unauthorized')
+    for (const path of ['tokens', 'pairing/codes', 'sessions'])
+      await fail(await call(path), 405, 'method_not_allowed')
     for (const path of [
       '/node.env',
       '/private-images/file.png',
       '/.dev.vars',
       '/storage-v2/admin.ts',
+      '/api/sessions',
+      '/api/guides',
+      '/_next/image?url=private.png&w=640&q=75',
+      '/guides',
     ])
       await fail(await fetch(fixture.server.origin + path), 404, 'not_found')
     expect(fixture.logs().includes(fixture.owner.token)).toBe(false)
@@ -150,6 +181,18 @@ describe('native Node/Postgres storage boundaries', () => {
         client.query('SELECT id FROM stepdoc_v2.guides'),
       )
       expect(otherRows.rows).toEqual([])
+      const broker = await db.auth((client) =>
+        client.query(
+          "SELECT current_setting('stepdoc.auth_mode',true) AS mode",
+        ),
+      )
+      expect(broker.rows).toEqual([{ mode: '1' }])
+      const cleared = await db.transaction(null, null, (client) =>
+        client.query(
+          "SELECT current_setting('stepdoc.auth_mode',true) AS mode",
+        ),
+      )
+      expect(cleared.rows).toEqual([{ mode: '' }])
       await expect(
         db.transaction(null, null, (client) =>
           client.query('UPDATE stepdoc_v2.tokens SET scopes=\'["admin"]\''),
@@ -176,7 +219,7 @@ describe('native Node/Postgres storage boundaries', () => {
     const tables = await fixture.pool.query<{ relrowsecurity: boolean }>(
       "SELECT c.relrowsecurity FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='stepdoc_v2' AND c.relkind='r'",
     )
-    expect(tables.rowCount).toBe(9)
+    expect(tables.rowCount).toBe(19)
     expect(tables.rows.every((row) => row.relrowsecurity)).toBe(true)
     const grants = await fixture.pool.query<{ allowed: boolean }>(
       "SELECT has_table_privilege('stepdoc_runtime','stepdoc_v2.guide_versions','UPDATE') AS allowed",
@@ -281,6 +324,48 @@ describe('native Node/Postgres storage boundaries', () => {
     ).toBe(0)
     expect(await readdir(fixture.objects.directory)).toEqual([])
   })
+  it('rejects revocation and member demotion after ordinary image upload before attaching private bytes', async () => {
+    const guide = await create('upload-permission-recheck')
+    for (const change of ['revoke', 'demote'] as const) {
+      const token = await fixture.issue(['guides:write'])
+      const member =
+        change === 'demote'
+          ? await fixture.member('writer-recheck@fixture.test', 'editor')
+          : undefined
+      if (member)
+        await fixture.pool.query(
+          'UPDATE stepdoc_v2.tokens SET created_by=$1 WHERE id=$2',
+          [member.id, token.id],
+        )
+      const held = fixture.objects.holdPut(),
+        pending = upload(guide.id, token.token)
+      try {
+        await held.ready
+        if (member)
+          await fixture.pool.query(
+            "UPDATE stepdoc_v2.members SET role='viewer' WHERE id=$1",
+            [member.id],
+          )
+        else await fixture.revoke(token.id)
+      } finally {
+        held.release()
+      }
+      await fail(
+        await pending,
+        member ? 403 : 401,
+        member ? 'forbidden' : 'unauthorized',
+      )
+      expect(
+        (
+          await fixture.pool.query(
+            'SELECT key FROM stepdoc_v2.blobs WHERE guide_id=$1',
+            [guide.id],
+          )
+        ).rowCount,
+      ).toBe(0)
+      expect(await readdir(fixture.objects.directory)).toEqual([])
+    }
+  })
   it('checks access before reading storage, rejects public buckets and redirects, and fails closed for corrupt bytes', async () => {
     const guide = await create('private-image-guide')
     const uploaded = await upload(guide.id)
@@ -323,7 +408,7 @@ describe('native Node/Postgres storage boundaries', () => {
     ).toBe(true)
   })
   it('uses the actual private CLI for checksummed migrations, shown-once hashed tokens and immediate revocation', async () => {
-    expect(await cli('db:migrate', {})).toEqual({ migrated: 'storage@1' })
+    expect(await cli('db:migrate', {})).toEqual({ migrated: 'auth-capture@1' })
     expect(await cli('bucket:create', {})).toEqual({ privateBucket: true })
     const issued = issuedTokenSchema.parse(
       await cli('token:issue', {

@@ -17,10 +17,12 @@ import { extensionWorker } from '../../apps/extension/scripts/extension-worker.m
 import { smtpFixture } from './smtp-fixture'
 import { mailBindingFixture } from './mail-binding-fixture'
 import type { workerFixture } from './worker-fixture'
+import type { nodeFixture } from './node-fixture'
 
 let fixture:
   | Awaited<ReturnType<typeof phpFixture>>
   | Awaited<ReturnType<typeof workerFixture>>
+  | Awaited<ReturnType<typeof nodeFixture>>
 let context: BrowserContext | undefined
 let smtp:
   | Awaited<ReturnType<typeof smtpFixture>>
@@ -50,6 +52,16 @@ beforeAll(async () => {
     return
   }
   smtp = await smtpFixture()
+  if (process.env.STEPDOC_CONTRACT_TARGET === 'node') {
+    const { nodeFixture } = await import('./node-fixture')
+    fixture = await nodeFixture({
+      hostname: 'localhost',
+      smtpPort: smtp.port,
+      maxUploadBytes: 16 * 1024 * 1024,
+    })
+    await fixture.member(ownerEmail, 'owner', 'Native owner')
+    return
+  }
   fixture = await phpFixture({
     hostname: 'localhost',
     smtpPort: smtp.port,

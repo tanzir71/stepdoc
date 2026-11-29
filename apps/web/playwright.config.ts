@@ -15,6 +15,7 @@ export default defineConfig({
     timeout: 240_000,
     env: {
       STEPDOC_TEST_MODE: '1',
+      STEPDOC_NODE_V2: '0',
       NEXT_PUBLIC_APP_URL: 'http://127.0.0.1:3100',
     },
   },

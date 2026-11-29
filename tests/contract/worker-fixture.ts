@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process'
 import { createServer } from 'node:http'
-import { mkdir, mkdtemp } from 'node:fs/promises'
-import { join } from 'node:path'
+import { copyFile, mkdir, mkdtemp, realpath } from 'node:fs/promises'
+import { basename, isAbsolute, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createTestHarness } from 'wrangler'
 import { issuedTokenSchema } from '@stepdoc/schema/storage-api'
@@ -20,20 +20,39 @@ export async function workerFixture(
     mail?: { url: string; key: string }
   } = {},
 ) {
+  const started = Date.now()
   await mkdir(join(root, 'test-results'), { recursive: true })
   const dataDir = await mkdtemp(join(root, 'test-results/worker-native-'))
   console.log('Preparing native Cloudflare fixture')
   const bundle = join(dataDir, 'worker.mjs')
-  execFileSync(
-    process.execPath,
-    [join(workerRoot, 'scripts/build.mjs'), bundle],
-    {
-      cwd: workerRoot,
-      stdio: 'pipe',
-      windowsHide: true,
-      timeout: 30000,
-    },
-  )
+  const prepared = process.env.STEPDOC_CONTRACT_WORKER_BUNDLE
+  if (prepared) {
+    const source = await realpath(prepared)
+    const path = relative(await realpath(join(root, 'test-results')), source)
+    if (
+      isAbsolute(path) ||
+      path === '..' ||
+      path.startsWith('..' + sep) ||
+      basename(source) !== 'worker.mjs'
+    )
+      throw new Error('Invalid private Worker build')
+    await copyFile(source, bundle)
+  } else {
+    // Direct Vitest invocations still compile this source tree themselves.
+    execFileSync(
+      process.execPath,
+      [join(workerRoot, 'scripts/build.mjs'), bundle],
+      {
+        cwd: workerRoot,
+        stdio: 'pipe',
+        windowsHide: true,
+        timeout: 30000,
+      },
+    )
+  }
+  console.log('Native Cloudflare bundle prepared', {
+    elapsedMs: Date.now() - started,
+  })
   const apiPath = '/tools/api/v1'
   const maxUploadBytes = options.maxUploadBytes ?? 4096
   const base = {
@@ -117,6 +136,7 @@ export async function workerFixture(
   // they add no API behavior, storage implementation or administrative route.
   const httpServer = (name: string) =>
     createServer(async (incoming, outgoing) => {
+      let stage = 'incoming'
       try {
         const headers: Record<string, string> = {}
         for (const [key, value] of Object.entries(incoming.headers))
@@ -128,6 +148,7 @@ export async function workerFixture(
           name === 'stepdoc-contract-main'
             ? harness.fetch
             : harness.getWorker(name).fetch
+        stage = 'dispatch'
         const response = await dispatch(
           new URL(incoming.url ?? '/', 'http://transport.invalid').href,
           {
@@ -143,6 +164,7 @@ export async function workerFixture(
         const cookies = response.headers.getSetCookie()
         if (cookies.length) outgoingHeaders['set-cookie'] = cookies
         outgoing.writeHead(response.status, outgoingHeaders)
+        stage = 'body'
         const reader = response.body?.getReader()
         if (reader)
           for (;;) {
@@ -151,7 +173,26 @@ export async function workerFixture(
             outgoing.write(value)
           }
         outgoing.end()
-      } catch {
+      } catch (error) {
+        const code =
+          error && typeof error === 'object' && 'code' in error
+            ? error.code
+            : undefined
+        console.log('Native Cloudflare transport failure', {
+          stage,
+          code:
+            typeof code === 'string' &&
+            [
+              'ECONNRESET',
+              'ETIMEDOUT',
+              'EPIPE',
+              'UND_ERR_SOCKET',
+              'UND_ERR_CONNECT_TIMEOUT',
+              'UND_ERR_HEADERS_TIMEOUT',
+            ].includes(code)
+              ? code
+              : 'unclassified',
+        })
         outgoing.destroy()
       }
     })
@@ -178,16 +219,22 @@ export async function workerFixture(
     }
   }
   try {
-    await harness.listen()
-    console.log('Native Cloudflare bindings started')
     const origin = await listen(mainServer)
     const peerOrigin = await listen(peerServer)
     mainConfig.vars.STEPDOC_ORIGIN = origin
     peerConfig.vars.STEPDOC_ORIGIN = peerOrigin
-    await harness.update(configuration)
+    console.log('Native Cloudflare configuration applied', {
+      elapsedMs: Date.now() - started,
+    })
+    await harness.listen()
+    console.log('Native Cloudflare bindings started', {
+      elapsedMs: Date.now() - started,
+    })
     const worker = harness.getWorker<Bindings>()
     await worker.applyD1Migrations('DB')
-    console.log('Native D1 migrations applied')
+    console.log('Native D1 migrations applied', {
+      elapsedMs: Date.now() - started,
+    })
     let env = await worker.getEnv()
     const workspace = await admin(env.DB, 'workspace:create', {
       name: 'Contract workspace A',

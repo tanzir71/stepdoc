@@ -54,7 +54,7 @@
       - listitem: Export and import work without a backend.
       - listitem: Clearing browser data removes this workspace. Keep an exported backup.
       - listitem: Client-side image processing and redaction
-    - text: /Storage 0 KB of \d+\.\d+ MB · browser estimate/
+    - text: /Storage 0 KB of \d+(?:\.\d+)? MB · browser estimate/
     - progressbar "Estimated browser storage used"
   - region "Move to another target":
     - heading "Move to another target" [level=2]

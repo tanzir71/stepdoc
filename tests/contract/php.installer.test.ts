@@ -28,15 +28,12 @@ afterEach(async () => {
   for (const browser of browsers.splice(0)) await browser.close()
   for (const fixture of fixtures.splice(0)) await fixture.close()
 })
-async function fixture(
-  options: Parameters<typeof installerFixture>[1] = {},
-) {
+async function fixture(options: Parameters<typeof installerFixture>[1] = {}) {
   const value = await installerFixture(artifact, options)
   fixtures.push(value)
   return value
 }
-const hook = (page: Page, name: string) =>
-  page.locator(`[data-sd="${name}"]`)
+const hook = (page: Page, name: string) => page.locator(`[data-sd="${name}"]`)
 // Native enrollment performs real HTTP/filesystem work. Match the existing
 // client's 25-second request bound; this is not a five-second UI latency test.
 const installerNetwork = { timeout: 25000 }
@@ -54,19 +51,26 @@ async function native(f: InstallerFixture) {
       response.status() === 503 &&
       response.request().resourceType() === 'image'
     ) {
-      void response.body().then((bytes) => {
-        console.log('Safe failed asset classification', {
-          path: new URL(response.url()).pathname,
-          mime: response.headers()['content-type'],
-          server: response.headers()['server'],
-          headerNames: Object.keys(response.headers()).sort(),
-          bytes: bytes.length,
-          svg: bytes.toString().includes('<svg'),
-          storageError: bytes.toString().includes('Storage operation failed.'),
-          serviceUnavailable: bytes.toString().includes('Service Unavailable'),
-          gateway: /proxy|upstream|gateway/i.test(bytes.toString()),
+      void response
+        .body()
+        .then((bytes) => {
+          console.log('Safe failed asset classification', {
+            path: new URL(response.url()).pathname,
+            mime: response.headers()['content-type'],
+            server: response.headers()['server'],
+            headerNames: Object.keys(response.headers()).sort(),
+            bytes: bytes.length,
+            svg: bytes.toString().includes('<svg'),
+            storageError: bytes
+              .toString()
+              .includes('Storage operation failed.'),
+            serviceUnavailable: bytes
+              .toString()
+              .includes('Service Unavailable'),
+            gateway: /proxy|upstream|gateway/i.test(bytes.toString()),
+          })
         })
-      }).catch(() => console.log('Failed asset response body unavailable'))
+        .catch(() => console.log('Failed asset response body unavailable'))
     }
     if (
       ['script', 'stylesheet', 'image', 'font'].includes(
@@ -191,8 +195,7 @@ function cookie(response: Response): string {
       ?.split(';')[0] ?? ''
   )
 }
-const keyHash = (key: string) =>
-  createHash('sha256').update(key).digest('hex')
+const keyHash = (key: string) => createHash('sha256').update(key).digest('hex')
 async function exists(path: string) {
   try {
     await access(path)
@@ -222,9 +225,9 @@ describe('extracted PHP distribution and first-owner setup', () => {
     )
     expect(status.phase).toBe('storage')
     expect(status.ready).toBe(true)
-    expect(
-      status.checks.find((check) => check.id === 'https')?.status,
-    ).toBe('warn')
+    expect(status.checks.find((check) => check.id === 'https')?.status).toBe(
+      'warn',
+    )
     expect(await exists(join(f.root, 'data/stepdoc.sqlite'))).toBe(false)
     for (const path of [
       '/setup-key.sha256',
@@ -257,9 +260,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
     const f = await fixture()
     for (const action of ['owner-options', 'owner-verify'])
       expect((await f.request(action, {})).status).toBe(401)
-    expect((await f.request('claim', { key: 'A'.repeat(43) })).status).toBe(
-      401,
-    )
+    expect((await f.request('claim', { key: 'A'.repeat(43) })).status).toBe(401)
     expect(
       (
         await f.request('claim', { key: f.key }, undefined, {
@@ -277,8 +278,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
     expect(oversized.status).toBe(413)
     expect((await f.request('unknown')).status).toBe(404)
     expect(
-      (await fetch(f.endpoint + '?action=status', { method: 'DELETE' }))
-        .status,
+      (await fetch(f.endpoint + '?action=status', { method: 'DELETE' })).status,
     ).toBe(405)
     expect(await exists(join(f.root, 'data/stepdoc.sqlite'))).toBe(false)
     const bad = await fixture({ badRoot: true })
@@ -288,8 +288,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
     expect(status.ready).toBe(false)
     expect(
       status.checks.some(
-        (check) =>
-          check.id === 'private-storage' && check.status === 'error',
+        (check) => check.id === 'private-storage' && check.status === 'error',
       ),
     ).toBe(true)
     expect((await bad.request('claim', { key: bad.key })).status).toBe(503)
@@ -312,9 +311,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
     expect(responses.map((response) => response.status)).toEqual([200, 200])
     const cookies = responses.map(cookie)
     expect(
-      cookies.every((value) =>
-        /^sd_install=[A-Za-z0-9_-]{43}$/.test(value),
-      ),
+      cookies.every((value) => /^sd_install=[A-Za-z0-9_-]{43}$/.test(value)),
     ).toBe(true)
     const states = await Promise.all(
       cookies.map(async (value) =>
@@ -323,13 +320,10 @@ describe('extracted PHP distribution and first-owner setup', () => {
         ),
       ),
     )
-    expect(states.filter((value) => value.phase === 'owner')).toHaveLength(
-      1,
-    )
+    expect(states.filter((value) => value.phase === 'owner')).toHaveLength(1)
     const current =
       cookies[states.findIndex((value) => value.phase === 'owner')]!
-    const old =
-      cookies[states.findIndex((value) => value.phase !== 'owner')]!
+    const old = cookies[states.findIndex((value) => value.phase !== 'owner')]!
     expect(
       (
         await f.request(
@@ -357,8 +351,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
       f.sql<{ n: number }[]>('SELECT count(*) AS n FROM members')[0]?.n,
     ).toBe(1)
     expect(
-      f.sql<{ n: number }[]>('SELECT count(*) AS n FROM installation')[0]
-        ?.n,
+      f.sql<{ n: number }[]>('SELECT count(*) AS n FROM installation')[0]?.n,
     ).toBe(1)
     f.sql(
       'UPDATE tokens SET expires_at=0 WHERE id=(SELECT token_id FROM installation)',
@@ -428,9 +421,9 @@ describe('extracted PHP distribution and first-owner setup', () => {
       if (base === '') {
         await page.evaluate(() => document.fonts.ready)
         const card = await page.locator('.setup-card').boundingBox()
-        expect(
-          card && [Math.round(card.x), Math.round(card.width)],
-        ).toEqual([280, 880])
+        expect(card && [Math.round(card.x), Math.round(card.width)]).toEqual([
+          280, 880,
+        ])
         expect(Math.abs((card?.y ?? 0) - 68)).toBeLessThanOrEqual(6)
         expect(Math.abs((card?.height ?? 0) - 764)).toBeLessThanOrEqual(12)
         const images = await page.locator('.setup-card').evaluate((card) =>
@@ -463,8 +456,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
               name: node.getAttribute('data-asset'),
               width: node.getBoundingClientRect().width,
               height: node.getBoundingClientRect().height,
-              image:
-                getComputedStyle(node).getPropertyValue('--sd-icon-image'),
+              image: getComputedStyle(node).getPropertyValue('--sd-icon-image'),
             })),
           )
         expect(
@@ -532,9 +524,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
       expect(
         codes.length === 10 &&
           new Set(codes).size === 10 &&
-          codes.every((code) =>
-            /^[A-F0-9]{6}(?:-[A-F0-9]{6}){3}$/.test(code),
-          ),
+          codes.every((code) => /^[A-F0-9]{6}(?:-[A-F0-9]{6}){3}$/.test(code)),
       ).toBe(true)
       if (base === '') await audit(page, 'm12-setup-recovery')
       await browserExpect(hook(page, 'setup-continue')).toBeDisabled()
@@ -583,12 +573,12 @@ describe('extracted PHP distribution and first-owner setup', () => {
       expect(libraryResponse.status()).toBe(200)
       await browserExpect(hook(page, 'library-create-empty')).toBeVisible()
       console.log('Installer workspace boundary', {
-        root: base === '', status: libraryResponse.status(), rendered: true,
+        root: base === '',
+        status: libraryResponse.status(),
+        rendered: true,
       })
       await hook(page, 'library-create-empty').click()
-      await hook(page, 'guide-create-title').fill(
-        'Guide from installed ZIP',
-      )
+      await hook(page, 'guide-create-title').fill('Guide from installed ZIP')
       await hook(page, 'guide-create-instruction').fill(
         'Review the installation',
       )
@@ -640,8 +630,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
     await hook(n.page, 'setup-continue').click()
     await browserExpect
       .poll(
-        () =>
-          f.sql<{ n: number }[]>('SELECT count(*) AS n FROM members')[0]?.n,
+        () => f.sql<{ n: number }[]>('SELECT count(*) AS n FROM members')[0]?.n,
       )
       .toBe(1)
     await hook(n.page, 'setup-cancel').click()
@@ -713,9 +702,7 @@ describe('extracted PHP distribution and first-owner setup', () => {
       }),
     ).toBeVisible()
     expect(apiRequests).toBe(0)
-    expect(
-      (await n.page.evaluate(() => indexedDB.databases())).length,
-    ).toBe(0)
+    expect((await n.page.evaluate(() => indexedDB.databases())).length).toBe(0)
     expect(n.errors).toEqual([])
   }, 60000)
 
@@ -724,6 +711,25 @@ describe('extracted PHP distribution and first-owner setup', () => {
     async () => {
       const f = await fixture({ base: '/tools', apache: true })
       const n = await native(f)
+      // A valid first library request can outlive a UI assertion's five-second
+      // default while staying inside the existing transport budget.
+      let libraryDelay: Promise<void> | undefined,
+        delayed = false,
+        delivered = false
+      await n.page.route(
+        (url) =>
+          url.pathname === new URL(f.api + 'guides').pathname && !url.search,
+        async (route) => {
+          const response = await route.fetch()
+          libraryDelay ??= new Promise<void>((resolve) =>
+            setTimeout(resolve, 6000),
+          )
+          delayed = true
+          await libraryDelay
+          delivered = true
+          if (!n.page.isClosed()) await route.fulfill({ response })
+        },
+      )
       const enrollment: Array<{
         action: string
         status?: number
@@ -751,9 +757,9 @@ describe('extracted PHP distribution and first-owner setup', () => {
       await details(n.page)
       await hook(n.page, 'setup-continue').click()
       try {
-        await browserExpect(
-          hook(n.page, 'setup-recovery-codes'),
-        ).toBeVisible(installerNetwork)
+        await browserExpect(hook(n.page, 'setup-recovery-codes')).toBeVisible(
+          installerNetwork,
+        )
       } catch (error) {
         console.log('Apache enrollment boundary', {
           enrollment,
@@ -774,10 +780,33 @@ describe('extracted PHP distribution and first-owner setup', () => {
       }
       await hook(n.page, 'setup-recovery-saved').check()
       await hook(n.page, 'setup-continue').click()
-      await hook(n.page, 'setup-continue').click()
-      await browserExpect(
-        hook(n.page, 'library-create-empty'),
-      ).toBeVisible()
+      try {
+        const [libraryResponse] = await Promise.all([
+          n.page.waitForResponse((response) => {
+            const url = new URL(response.url()),
+              expected = new URL(f.api + 'guides')
+            return (
+              response.request().method() === 'GET' &&
+              url.origin === expected.origin &&
+              url.pathname === expected.pathname &&
+              !url.search
+            )
+          }, installerNetwork),
+          hook(n.page, 'setup-continue').click(),
+        ])
+        expect(libraryResponse.status()).toBe(200)
+        expect(delayed && delivered).toBe(true)
+        await browserExpect(hook(n.page, 'library-create-empty')).toBeVisible()
+      } catch (error) {
+        console.log('Library readiness boundary', {
+          delayed,
+          delivered,
+          loading: await n.page.locator('.library-loading').isVisible(),
+          failed: await hook(n.page, 'library-retry').isVisible(),
+          signin: await hook(n.page, 'auth-submit').isVisible(),
+        })
+        throw error
+      }
       const health = await fetch(f.api + 'health')
       expect(health.status).toBe(200)
       expect(

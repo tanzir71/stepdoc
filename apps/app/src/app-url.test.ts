@@ -31,4 +31,21 @@ describe('portable app URLs', () => {
     expect(appHref(route, base)).toBe(route)
     expect(readAppRoute(new URL(route, base))).toBe(route)
   })
+  it('opens prefixed installation roots after host slash normalization and preserves queries', () => {
+    for (const mount of ['/tools', '/tools/browser']) {
+      for (const suffix of ['', '/'])
+        expect(
+          readAppRoute(
+            new URL('https://example.test' + mount + suffix + '?status=draft'),
+            mount,
+          ),
+        ).toBe('/?status=draft')
+      expect(
+        readAppRoute(new URL('https://example.test' + mount + route), mount),
+      ).toBe(route)
+      expect(
+        readAppRoute(new URL('https://example.test' + mount + '-other'), mount),
+      ).toBe(mount + '-other')
+    }
+  })
 })

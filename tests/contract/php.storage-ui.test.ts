@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { expect as browserExpect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { readFile, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { guideSchema } from '@stepdoc/schema'
 import { HttpAdapter } from '@stepdoc/storage/http'
 import { importWorkspace } from '../../packages/core/src/export/workspace'
@@ -106,10 +108,12 @@ async function audit(page: Page, name: string) {
   if (process.env.UPDATE_STORAGE_ARIA === '1') await writeFile(file, tree)
   else expect(tree).toBe(await readFile(file, 'utf8'))
   await page.screenshot({
-    path: new URL(
-      `../../docs/v2/screens/${name}.png`,
-      import.meta.url,
-    ).pathname.replace(/^\/([A-Z]:)/i, '$1'),
+    path:
+      process.env.UPDATE_STORAGE_ARIA === '1'
+        ? fileURLToPath(
+            new URL(`../../docs/v2/screens/${name}.png`, import.meta.url),
+          )
+        : join(fixture.dataDir, name + '.png'),
   })
 }
 describe('W07 real storage health and portable workspace', () => {

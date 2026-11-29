@@ -25,11 +25,18 @@ async function port() {
   await new Promise<void>((resolve) => server.close(() => resolve()))
   return address.port
 }
-export async function nodeFixture(options: { maxUploadBytes?: number } = {}) {
+export async function nodeFixture(
+  options: {
+    maxUploadBytes?: number
+    hostname?: 'localhost'
+    smtpPort?: number
+  } = {},
+) {
   await mkdir(join(root, 'test-results'), { recursive: true })
   const directory = await mkdtemp(join(root, 'test-results/node-postgres-'))
   const container = 'stepdoc-node-' + randomBytes(8).toString('hex')
   const password = randomBytes(32).toString('hex')
+  const authKey = randomBytes(32).toString('hex')
   const envFile = join(directory, 'postgres.env')
   await writeFile(
     envFile,
@@ -153,7 +160,10 @@ export async function nodeFixture(options: { maxUploadBytes?: number } = {}) {
     const owner = await issueFor(workspace.id, ['admin'])
     const other = await issueFor(otherWorkspace.id, ['admin'])
     const reader = await issueFor(workspace.id, ['guides:read'])
-    const capture = await issueFor(workspace.id, ['capture:write'])
+    const capture = await issueFor(workspace.id, [
+      'capture:write',
+      'guides:read',
+    ])
     const extension = await issueFor(
       workspace.id,
       ['guides:read', 'guides:write'],
@@ -164,12 +174,12 @@ export async function nodeFixture(options: { maxUploadBytes?: number } = {}) {
       peerPort = await port()
     const apiPath = '/tools/api/v1'
     const server = {
-      origin: `http://127.0.0.1:${mainPort}`,
-      api: `http://127.0.0.1:${mainPort}${apiPath}/`,
+      origin: `http://${options.hostname ?? '127.0.0.1'}:${mainPort}`,
+      api: `http://${options.hostname ?? '127.0.0.1'}:${mainPort}${apiPath}/`,
     }
     const peer = {
-      origin: `http://127.0.0.1:${peerPort}`,
-      api: `http://127.0.0.1:${peerPort}${apiPath}/`,
+      origin: `http://${options.hostname ?? '127.0.0.1'}:${peerPort}`,
+      api: `http://${options.hostname ?? '127.0.0.1'}:${peerPort}${apiPath}/`,
     }
     const maxUploadBytes = options.maxUploadBytes ?? 4096
     const env: NodeJS.ProcessEnv = { ...process.env }
@@ -178,6 +188,16 @@ export async function nodeFixture(options: { maxUploadBytes?: number } = {}) {
     Object.assign(env, {
       NEXT_TELEMETRY_DISABLED: '1',
       NODE_ENV: 'production',
+      STEPDOC_NODE_V2: '1',
+      STEPDOC_AUTH_KEY: authKey,
+      ...(options.smtpPort
+        ? {
+            STEPDOC_SMTP_HOST: '127.0.0.1',
+            STEPDOC_SMTP_PORT: String(options.smtpPort),
+            STEPDOC_SMTP_SECURE: 'false',
+            STEPDOC_MAIL_FROM: 'stepdoc@fixture.test',
+          }
+        : {}),
       STEPDOC_API_PATH: apiPath,
       STEPDOC_DATABASE_URL: runtime.databaseUrl,
       STEPDOC_DATABASE_ADMIN_URL: adminUrl,
@@ -227,9 +247,11 @@ export async function nodeFixture(options: { maxUploadBytes?: number } = {}) {
           if (logs.length < 65536) logs += String(chunk)
         })
         const ready = Date.now() + 25000
+        let healthState = 'transport-unavailable'
         for (;;) {
           try {
             const response = await fetch(target.api + 'health')
+            healthState = 'http-' + response.status
             if (response.status === 200) {
               await response.arrayBuffer()
               break
@@ -241,7 +263,7 @@ export async function nodeFixture(options: { maxUploadBytes?: number } = {}) {
           if (child.exitCode !== null || Date.now() > ready) {
             await writeFile(join(directory, 'server.log'), logs)
             throw new Error(
-              'Production Node server did not become ready; private diagnostics retained',
+              `Production Node server did not become ready (${healthState}, exit ${child.exitCode ?? 'pending'}); private diagnostics retained`,
             )
           }
           await delay(100)
@@ -271,6 +293,52 @@ export async function nodeFixture(options: { maxUploadBytes?: number } = {}) {
       pool,
       envFile: privateFile,
       logs: () => logs,
+      member: async (
+        email: string,
+        role: 'owner' | 'editor' | 'viewer',
+        name = 'Contract member',
+      ) => {
+        const result = (await admin(
+          adminUrl,
+          'member:create',
+          { workspaceId: workspace.id, email, role, name },
+          authKey,
+        )) as { id: string }
+        return { id: result.id, email, role, name }
+      },
+      firstOwner: async (email: string, name = 'First owner') => {
+        const result = (await admin(
+          adminUrl,
+          'owner:create',
+          { workspaceId: workspace.id, email, name },
+          authKey,
+        )) as { id: string; recoveryCode: string }
+        return { ...result, email }
+      },
+      inspect: async (sql: string, ...args: (string | number | null)[]) => {
+        // Private fixture compatibility: fixed search_path and D1 '?' placeholders only.
+        const client = await pool!.connect()
+        try {
+          await client.query('SET search_path=stepdoc_v2,pg_catalog')
+          let n = 0
+          return (
+            await client.query(
+              sql.replace(/\?/g, () => '$' + ++n),
+              args,
+            )
+          ).rows.map((row) => ({
+            ...row,
+            ...(typeof row.n === 'string' &&
+            /^[0-9]+$/.test(row.n) &&
+            Number.isSafeInteger(Number(row.n))
+              ? { n: Number(row.n) }
+              : {}),
+          }))
+        } finally {
+          await client.query('RESET search_path')
+          client.release()
+        }
+      },
       issue: (scopes: string[]) => issueFor(workspace.id, scopes),
       revoke: (id: string) => admin(adminUrl, 'token:revoke', { id }),
       async restart() {

@@ -13,6 +13,7 @@ playwright-report
 .dev.vars*
 servers/worker/.env*
 apps/web/supabase/.temp/
+apps/web/.stepdoc-client/
 
 .vercel
 servers/php/vendor/

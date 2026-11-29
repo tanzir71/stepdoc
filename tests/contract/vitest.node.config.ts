@@ -2,7 +2,12 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    include: ['storage.contract.test.ts', 'node.contract.test.ts'],
+    include: [
+      'storage.contract.test.ts',
+      'auth.contract.test.ts',
+      'capture.contract.test.ts',
+      'node*.test.ts',
+    ],
     env: { STEPDOC_CONTRACT_TARGET: 'node' },
     fileParallelism: false,
     testTimeout: 30000,

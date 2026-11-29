@@ -4,14 +4,22 @@ import { z } from 'zod'
 import { apiScopeSchema } from '@stepdoc/schema/storage-api'
 import { ApiError, extensionOrigin, hash, newId } from './config'
 import { databasePool, databaseError } from './database'
+import { emailSchema, keyed } from './auth-state'
 
-export async function migration() {
+export async function migrations() {
   const directory = new URL('../../supabase/migrations/', import.meta.url)
   const files = (await readdir(directory)).filter((file) =>
-    /^\d+_storage_v2\.sql$/.test(file),
+    /^\d+_(?:storage_v2|node_auth_capture)\.sql$/.test(file),
   )
-  if (files.length !== 1) throw new ApiError('storage_unavailable', 503)
-  return readFile(new URL(files[0]!, directory), 'utf8')
+  if (files.length !== 2) throw new ApiError('storage_unavailable', 503)
+  return Promise.all(
+    files.sort().map(async (file) => ({
+      version: file.endsWith('_storage_v2.sql')
+        ? 'storage@1'
+        : 'auth-capture@1',
+      sql: await readFile(new URL(file, directory), 'utf8'),
+    })),
+  )
 }
 export async function migrate(url: string) {
   const pool = databasePool(url)
@@ -21,26 +29,33 @@ export async function migrate(url: string) {
     await client.query(
       "SELECT pg_advisory_xact_lock(hashtext('stepdoc-v2-storage-migration'))",
     )
-    const sql = await migration(),
-      checksum = hash(sql.replaceAll('\r\n', '\n'))
     const exists = await client.query<{ table_name: string | null }>(
       "SELECT to_regclass('stepdoc_v2.schema_migrations') AS table_name",
     )
-    if (exists.rows[0]?.table_name) {
-      const applied = await client.query<{ sha256: string }>(
-        "SELECT sha256 FROM stepdoc_v2.schema_migrations WHERE version='storage@1'",
-      )
-      if (applied.rows[0]?.sha256 !== checksum)
-        throw new ApiError('corrupt_data', 500)
-    } else {
+    let hasTable = !!exists.rows[0]?.table_name
+    for (const { version, sql } of await migrations()) {
+      const checksum = hash(sql.replaceAll('\r\n', '\n'))
+      const applied = hasTable
+        ? (
+            await client.query<{ sha256: string }>(
+              'SELECT sha256 FROM stepdoc_v2.schema_migrations WHERE version=$1',
+              [version],
+            )
+          ).rows[0]
+        : undefined
+      if (applied) {
+        if (applied.sha256 !== checksum) throw new ApiError('corrupt_data', 500)
+        continue
+      }
       await client.query(sql)
       await client.query(
-        "INSERT INTO stepdoc_v2.schema_migrations(version,sha256,created_at) VALUES('storage@1',$1,$2)",
-        [checksum, new Date().toISOString()],
+        'INSERT INTO stepdoc_v2.schema_migrations(version,sha256,created_at) VALUES($1,$2,$3)',
+        [version, checksum, new Date().toISOString()],
       )
+      hasTable = true
     }
     await client.query('COMMIT')
-    return { migrated: 'storage@1' }
+    return { migrated: 'auth-capture@1' }
   } catch (error) {
     await client.query('ROLLBACK').catch(() => {})
     throw error
@@ -66,7 +81,12 @@ function scram(password: string) {
   return `SCRAM-SHA-256$4096:${salt.toString('base64')}$${storedKey}:${serverKey}`
 }
 /** Private local CLI only. Never imported by HTTP handlers or client code. */
-export async function admin(url: string, command: string, raw: unknown) {
+export async function admin(
+  url: string,
+  command: string,
+  raw: unknown,
+  authKey = process.env.STEPDOC_AUTH_KEY ?? '',
+) {
   if (command === 'db:migrate') {
     parse(z.strictObject({}), raw)
     return migrate(url)
@@ -76,7 +96,58 @@ export async function admin(url: string, command: string, raw: unknown) {
   try {
     await client.query('BEGIN')
     let result: unknown
-    if (command === 'runtime:create') {
+    if (command === 'member:create' || command === 'owner:create') {
+      const input = parse(
+        z.strictObject({
+          workspaceId,
+          email: emailSchema,
+          name: z.string().trim().min(1).max(120),
+          role: z.enum(['owner', 'editor', 'viewer']).optional(),
+        }),
+        raw,
+      )
+      const id = newId(),
+        role = command === 'owner:create' ? 'owner' : (input.role ?? 'editor')
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [
+        'owner:' + input.workspaceId,
+      ])
+      if (
+        command === 'owner:create' &&
+        (
+          await client.query(
+            'SELECT 1 FROM stepdoc_v2.members WHERE workspace_id=$1 LIMIT 1',
+            [input.workspaceId],
+          )
+        ).rowCount
+      )
+        throw new ApiError('conflict', 409)
+      const code =
+        command === 'owner:create'
+          ? randomBytes(12)
+              .toString('hex')
+              .toUpperCase()
+              .match(/.{6}/g)!
+              .join('-')
+          : undefined
+      const codeHash = code ? keyed({ authKey }, 'recovery', code) : undefined
+      await client.query(
+        'INSERT INTO stepdoc_v2.members(id,workspace_id,email,name,role,created_at) VALUES($1,$2,$3,$4,$5,$6)',
+        [
+          id,
+          input.workspaceId,
+          input.email,
+          input.name,
+          role,
+          new Date().toISOString(),
+        ],
+      )
+      if (codeHash)
+        await client.query(
+          'INSERT INTO stepdoc_v2.recovery_codes VALUES($1,$2,NULL)',
+          [id, codeHash],
+        )
+      result = { id, ...(code ? { recoveryCode: code } : {}) }
+    } else if (command === 'runtime:create') {
       const input = parse(
         z.strictObject({ name: z.string().regex(/^[a-z_][a-z0-9_]{2,40}$/) }),
         raw,

@@ -16,7 +16,7 @@ Guide schema: https://tanzir71.github.io/stepdoc/site/docs/guide.schema.json
 - guide@1 JSON, Markdown, self-contained HTML, Playwright and SKILL.md exports use the production core exporters.
 - Accessible role/name targets with ordered selector fallbacks and expected results.
 - PHP and Cloudflare hosted sign-in (passkeys/recovery/configured email), extension pairing and private capture uploads have automated local coverage. Cloudflare first-owner setup works without email; its setup is documented in servers/worker/README.md in the source repository.
-- Node's Storage API foundation has local Postgres/Next coverage for guide CRUD/query pagination, immutable history, private unchanged images, scoped tokens and restart durability. Setup is in apps/web/STORAGE_V2.md in the source repository.
+- Node has local Postgres/Next/browser/compiled-extension coverage for hosted passkey/recovery/optional-email sign-in, pairing, private capture ingestion, guide/history storage and restart durability. Setup is in apps/web/STORAGE_V2.md in the source repository.
 
 ## Generated example
 
@@ -30,7 +30,7 @@ The fictional Ledgerly billing example uses an original design screenshot with b
 
 ## Target roadmap
 
-PHP + SQLite and Cloudflare Workers + D1 + R2 support the core authenticated capture/editor workflow locally; additional API and operational parity remain in progress. Node's v2 storage foundation is implemented; its browser sign-in, extension pairing/capture integration, hosted v2 app and v1 migration remain later packages. The existing v1 Next.js/Supabase editor remains a private single-user tool without account authentication. Do not expose that editor/API publicly.
+PHP + SQLite, Cloudflare Workers + D1 + R2 and Node + Postgres support the core authenticated capture/editor workflow locally; additional API and operational parity remain in progress. Node requires STEPDOC_NODE_V2=1 to serve the v2 app and block legacy routes. v1 migration remains later work. Legacy Next.js/Supabase mode remains a private single-user tool without account authentication. Do not expose that editor/API publicly.
 
 MCP servers, WebMCP registration, member-management screens and automatic GitHub Pages publishing are planned v2 integrations. Current exported HTML can be hosted as a static file. Target-specific documentation distinguishes locally verified workflows from owner-provisioned deployments.
 

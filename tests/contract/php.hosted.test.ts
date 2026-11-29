@@ -9,8 +9,9 @@ import { guideSchema } from '@stepdoc/schema'
 import { phpAuthFixture as authFixture, type PhpAuthFixture as AuthFixture } from './auth-fixture'
 import { authBrowser } from './auth-browser'
 import { phpFixture } from './php-fixture'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import AxeBuilder from '@axe-core/playwright'
 
 let fixture: AuthFixture
@@ -62,6 +63,16 @@ async function painted(page: Page) {
   expect(mark && [Math.round(mark.width), Math.round(mark.height)]).toEqual([
     24, 24,
   ])
+}
+async function screenshot(page: Page, name: string) {
+  await page.screenshot({
+    path:
+      process.env.UPDATE_HOSTED_ARIA === '1'
+        ? fileURLToPath(
+            new URL(`../../docs/v2/screens/${name}.png`, import.meta.url),
+          )
+        : join(fixture.dataDir, name + '.png'),
+  })
 }
 async function emailSignIn(page: Page, email = fixture.members.owner.email) {
   await hook(page, 'auth-method-email').click()
@@ -243,27 +254,15 @@ describe('PHP hosted production app', () => {
     const card = await page.locator('.hosted-card').boundingBox()
     expect(card && Math.round(card.width)).toBe(880)
     expect(await page.locator('.sd-logo img:visible').count()).toBe(1)
-    await mkdir(
-      fileURLToPath(new URL('../../docs/v2/screens/', import.meta.url)),
-      { recursive: true },
-    )
     await painted(page)
-    await page.screenshot({
-      path: fileURLToPath(
-        new URL('../../docs/v2/screens/m12-signin-light.png', import.meta.url),
-      ),
-    })
+    await screenshot(page, 'm12-signin-light')
     await audit(page, 'm12-signin-light')
     await page.evaluate(() => {
       document.documentElement.dataset.theme = 'dark'
     })
     await audit(page, 'm12-signin-dark')
     await painted(page)
-    await page.screenshot({
-      path: fileURLToPath(
-        new URL('../../docs/v2/screens/m12-signin-dark.png', import.meta.url),
-      ),
-    })
+    await screenshot(page, 'm12-signin-dark')
     await page.evaluate(() => {
       document.documentElement.dataset.theme = 'light'
     })
@@ -453,11 +452,7 @@ describe('PHP hosted production app', () => {
       ),
     ).toBe(true)
     await painted(page)
-    await page.screenshot({
-      path: fileURLToPath(
-        new URL('../../docs/v2/screens/m12-signin-mobile.png', import.meta.url),
-      ),
-    })
+    await screenshot(page, 'm12-signin-mobile')
     await audit(page, 'm12-signin-mobile')
   }, 60000)
 })

@@ -33,6 +33,7 @@ import tokens from '../../../docs/v2/design-tokens.json'
 import { startClock, stopClock } from './capture-clock'
 import { waitForCaptureSources } from './source-ready'
 import { notifyCaptureControls } from './control-notice'
+import { PendingReplies } from './pending-replies'
 import { captureStateWriter } from './capture-state-writer'
 import { narrationText } from './narration-text'
 import { pairingCommandSchema } from '@stepdoc/schema/pairing'
@@ -124,7 +125,16 @@ const openReview = (fullTab = false) =>
           : '/sidepanel.html',
       ) + '?surface=tab&view=review',
   })
+function capturePhase(operation: 'start' | 'cancel' | 'review', phase: string) {
+  // One fixed, data-free breadcrumb per command, local to this worker lifetime.
+  try {
+    const name = 'stepdoc:capture:' + operation
+    performance.clearMarks(name)
+    performance.mark(name, { detail: phase })
+  } catch {}
+}
 export function startBackground() {
+  const replies = new PendingReplies()
   const fallbackBrowserSession = crypto.randomUUID()
   let browserSessionPromise: Promise<string> | undefined
   const browserSession = () =>
@@ -691,9 +701,12 @@ export function startBackground() {
         })
       })
       previewJobs = job.catch(() => {})
-      void job.then(
-        () => respond({ ok: true }),
-        () => respond({ ok: false, error: 'Preview unavailable' }),
+      void replies.hold(
+        respond,
+        job.then(
+          () => respond({ ok: true }),
+          () => respond({ ok: false, error: 'Preview unavailable' }),
+        ),
       )
       return true
     }
@@ -707,10 +720,13 @@ export function startBackground() {
         respond({ ok: false, code: 'forbidden' })
         return
       }
-      void destinations.recent(command.data.destination).then(
-        (items) => respond({ ok: true, items }),
-        (error: unknown) =>
-          respond({ ok: false, code: destinationError(error).code }),
+      void replies.hold(
+        respond,
+        destinations.recent(command.data.destination).then(
+          (items) => respond({ ok: true, items }),
+          (error: unknown) =>
+            respond({ ok: false, code: destinationError(error).code }),
+        ),
       )
       return true
     }
@@ -722,17 +738,20 @@ export function startBackground() {
         respond({ ok: false, code: 'forbidden' })
         return
       }
-      void browser.storage.local
-        .get<LegacyStorage>('captureSource')
-        .then(async (state) => {
-          const fullTab =
-            new URL(sender.url!).searchParams.get('surface') === 'tab'
-          respond({
-            ok: true,
-            state: await targets.list(fullTab, state.captureSource),
+      void replies.hold(
+        respond,
+        browser.storage.local
+          .get<LegacyStorage>('captureSource')
+          .then(async (state) => {
+            const fullTab =
+              new URL(sender.url!).searchParams.get('surface') === 'tab'
+            respond({
+              ok: true,
+              state: await targets.list(fullTab, state.captureSource),
+            })
           })
-        })
-        .catch(() => respond({ ok: false, code: 'unavailable' }))
+          .catch(() => respond({ ok: false, code: 'unavailable' })),
+      )
       return true
     }
     if (
@@ -749,11 +768,14 @@ export function startBackground() {
         respond({ ok: false, error: 'forbidden' })
         return
       }
-      void pairing
-        .handle(command.data)
-        .then(respond, () =>
-          respond({ ok: false, error: 'storage_unavailable' }),
-        )
+      void replies.hold(
+        respond,
+        pairing
+          .handle(command.data)
+          .then(respond, () =>
+            respond({ ok: false, error: 'storage_unavailable' }),
+          ),
+      )
       return true
     }
     const privateCommands = [
@@ -1009,6 +1031,7 @@ export function startBackground() {
         await openReview(true)
         respond({ ok: true })
       } else if (message.type === 'START' || message.type === 'START_CAPTURE') {
+        capturePhase('start', 'prepare')
         if (activeSave) throw new DestinationFailure('busy')
         if (pairing.busy) throw new Error('Pairing active')
         const local = message.type === 'START_CAPTURE'
@@ -1021,9 +1044,11 @@ export function startBackground() {
           !start?.target
         )
           throw new CaptureTargetError('unavailable')
+        capturePhase('start', 'walkthrough')
         const walkthrough = await guide.state()
         if (walkthrough && walkthrough.phase !== 'complete')
           throw new Error('Walkthrough active')
+        capturePhase('start', 'read-state')
         const previous = await browser.storage.local.get<LegacyStorage>([
           'recording',
           'captureReview',
@@ -1040,6 +1065,7 @@ export function startBackground() {
             !['idle', undefined].includes(previous.captureReview?.phase))
         )
           throw new Error('Capture already active')
+        capturePhase('start', 'target')
         const tab = local
           ? start?.target
             ? await targets.focus(start.target)
@@ -1052,12 +1078,16 @@ export function startBackground() {
         // A prior canceled capture can still own the queue's drain promise.
         // Stop producers and settle it before admitting a new session's work.
         const captureSessionId = crypto.randomUUID()
+        capturePhase('start', 'stop-writer')
         await mutate(async () => {
           queue.clear()
           await storeCaptureState({ recording: false })
         })
+        capturePhase('start', 'stop-notify')
         await broadcast()
+        capturePhase('start', 'drain')
         await queue.drain().catch(() => {})
+        capturePhase('start', 'reset')
         await mutate(async () => {
           queue.clear()
           expectations.clear()
@@ -1091,6 +1121,7 @@ export function startBackground() {
           })
         })
         let primed: ProcessedFrame
+        capturePhase('start', 'frame')
         try {
           primed = await takeFrame(
             {
@@ -1112,6 +1143,7 @@ export function startBackground() {
           throw new CaptureTargetError('changed')
         }
         try {
+          capturePhase('start', 'arm')
           await mutate(async () => {
             const latest = await browser.storage.local.get<LegacyStorage>([
               'captureSessionId',
@@ -1139,6 +1171,7 @@ export function startBackground() {
                 clock: startClock(),
               },
             }
+            capturePhase('start', 'arm-write')
             started.captureStateRevision = await storeCaptureState({
               recording: true,
               captureReview: started.captureReview,
@@ -1146,6 +1179,7 @@ export function startBackground() {
             // One tab-wide response cannot establish that every producer is
             // armed. Acknowledge each context in the validated primed scene,
             // keeping the writer until the bounded handshake settles.
+            capturePhase('start', 'handshake')
             await waitForCaptureSources(
               [...new Set(primed.scene.frameIds.values())].map((frameId) =>
                 browser.tabs.sendMessage(
@@ -1160,12 +1194,15 @@ export function startBackground() {
           await abort(captureSessionId)
           throw new Error('Capture could not start')
         }
+        capturePhase('start', 'notify')
         await broadcast()
         respond({ ok: true })
+        capturePhase('start', 'done')
       } else if (
         message.type === 'CANCEL' ||
         message.type === 'DISCARD_CAPTURE'
       ) {
+        capturePhase('cancel', 'prepare')
         if (message.type === 'CANCEL') activeSave?.controller.abort()
         if (
           message.type === 'DISCARD_CAPTURE' &&
@@ -1174,12 +1211,15 @@ export function startBackground() {
               .captureSessionId
         )
           throw new Error('Stale capture')
+        capturePhase('cancel', 'writer')
         await mutate(async () => {
           queue.clear()
           expectations.clear()
           manualCounts.clear()
           privacyEpoch++
+          capturePhase('cancel', 'clear-previews')
           await previews.clear().catch(() => {})
+          capturePhase('cancel', 'write-state')
           await storeCaptureState({
             recording: false,
             steps: [],
@@ -1196,8 +1236,10 @@ export function startBackground() {
             },
           })
         })
+        capturePhase('cancel', 'notify')
         await broadcast()
         respond({ ok: true })
+        capturePhase('cancel', 'done')
       } else if (message.type === 'SET_CAPTURE_PREFERENCES') {
         const { captureReview } =
           await browser.storage.local.get<LegacyStorage>('captureReview')
@@ -1348,6 +1390,7 @@ export function startBackground() {
         message.type === 'EDIT_REVIEW' ||
         message.type === 'SAVE_CAPTURE'
       ) {
+        capturePhase('review', 'read')
         const state = await browser.storage.local.get<LegacyStorage>([
           'captureSessionId',
           'captureReview',
@@ -1365,6 +1408,7 @@ export function startBackground() {
           throw new Error('Review changed')
         if (message.type === 'EDIT_REVIEW') {
           const edit = reviewEditSchema.parse(message.edit)
+          capturePhase('review', 'writer')
           await mutate(async () => {
             const current = await browser.storage.local.get<LegacyStorage>([
               'captureSessionId',
@@ -1392,6 +1436,7 @@ export function startBackground() {
                   )
             // Commit the reviewed metadata, matching image order and revision
             // together, fenced against cancellation and another controls page.
+            capturePhase('review', 'write')
             await storeCaptureState({
               ...(result && {
                 capturedSteps: result.steps,
@@ -1405,7 +1450,9 @@ export function startBackground() {
             })
             if (result?.steps.length) notifyCaptureControls()
           })
+          capturePhase('review', 'reply')
           respond({ ok: true })
+          capturePhase('review', 'done')
         } else {
           const parsed = captureSaveCommandSchema.safeParse(message)
           if (!parsed.success) throw new DestinationFailure('forbidden')
@@ -1757,11 +1804,16 @@ export function startBackground() {
       }
       // Keep v1 cancellation/restart scheduling while excluding pairing during start.
       legacyStarting++
-      void run()
-        .finally(() => {
-          legacyStarting--
-        })
-        .catch(() => respond({ ok: false, error: 'Capture operation failed' }))
+      void replies.hold(
+        respond,
+        run()
+          .finally(() => {
+            legacyStarting--
+          })
+          .catch(() =>
+            respond({ ok: false, error: 'Capture operation failed' }),
+          ),
+      )
     } else if (privateCommands.includes(message.type)) {
       const next = commands.then(async () => {
         privateRunning = true
@@ -1775,19 +1827,27 @@ export function startBackground() {
         () => {},
         () => {},
       )
-      void next.catch((error: unknown) =>
-        respond({
-          ok: false,
-          error: 'Capture operation failed',
-          ...(error instanceof CaptureTargetError ? { code: error.code } : {}),
-          ...(error instanceof DestinationFailure
-            ? { destinationCode: error.code }
-            : {}),
-        }),
+      void replies.hold(
+        respond,
+        next.catch((error: unknown) =>
+          respond({
+            ok: false,
+            error: 'Capture operation failed',
+            ...(error instanceof CaptureTargetError
+              ? { code: error.code }
+              : {}),
+            ...(error instanceof DestinationFailure
+              ? { destinationCode: error.code }
+              : {}),
+          }),
+        ),
       )
     } else
-      void run().catch(() =>
-        respond({ ok: false, error: 'Capture operation failed' }),
+      void replies.hold(
+        respond,
+        run().catch(() =>
+          respond({ ok: false, error: 'Capture operation failed' }),
+        ),
       )
     return true
   })

@@ -47,6 +47,7 @@ export class Database {
     workspace: string | null,
     tokenHash: string | null,
     work: (client: PoolClient) => Promise<T>,
+    auth = false,
   ): Promise<T> {
     const client = await this.pool.connect()
     try {
@@ -59,8 +60,8 @@ export class Database {
       if (role.rows[0]?.allowed !== true)
         throw new ApiError('storage_unavailable', 503)
       await client.query(
-        "SELECT set_config('stepdoc.workspace_id',$1,true),set_config('stepdoc.token_hash',$2,true)",
-        [workspace ?? '', tokenHash ?? ''],
+        "SELECT set_config('stepdoc.workspace_id',$1,true),set_config('stepdoc.token_hash',$2,true),set_config('stepdoc.auth_mode',$3,true)",
+        [workspace ?? '', tokenHash ?? '', auth ? '1' : ''],
       )
       const result = await work(client)
       await client.query('COMMIT')
@@ -74,6 +75,12 @@ export class Database {
   }
   workspace<T>(id: string, work: (client: PoolClient) => Promise<T>) {
     return this.transaction(id, null, work)
+  }
+  auth<T>(
+    work: (client: PoolClient) => Promise<T>,
+    workspace: string | null = null,
+  ) {
+    return this.transaction(workspace, null, work, true)
   }
   close() {
     return this.pool.end()

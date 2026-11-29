@@ -8,7 +8,15 @@ import {
 } from '@stepdoc/storage/guides'
 import type { PoolClient } from 'pg'
 import { Database, databaseError } from './database'
-import { ApiError, hash, MAX_JSON_BYTES, newId, type Principal } from './config'
+import { requireLive } from './sessions'
+import {
+  actor,
+  ApiError,
+  hash,
+  MAX_JSON_BYTES,
+  newId,
+  type Principal,
+} from './config'
 
 export function stored(input: unknown): Guide {
   return validateGuide(input as Guide, true)
@@ -82,29 +90,38 @@ export async function createGuide(
   guide.version = 1
   guide.updatedAt = new Date().toISOString()
   try {
-    await db.workspace(principal.workspace_id, async (client) => {
-      await client.query(
-        `INSERT INTO stepdoc_v2.guides(workspace_id,id,slug,title,status,collection_id,version,doc_json,updated_at,created_at,write_id,updated_by)
-         VALUES($1,$2,$2,$3,$4,$5,1,$6,$7,$8,$9,$10)`,
-        [
-          principal.workspace_id,
-          guide.id,
-          guide.title,
-          guide.status,
-          guide.collectionId ?? null,
-          encode(guide),
-          guide.updatedAt,
-          guide.createdAt,
-          newId(),
-          'token:' + principal.id,
-        ],
-      )
-      await project(client, principal.workspace_id, guide)
-    })
+    await db.auth(async (client) => {
+      await requireLive(client, principal, 'guides:write')
+      await createGuideIn(client, principal, guide)
+    }, principal.workspace_id)
   } catch (error) {
     databaseError(error)
   }
   return guide
+}
+/** Shared transaction for guide creation and atomic capture promotion. */
+export async function createGuideIn(
+  client: PoolClient,
+  principal: Principal,
+  guide: Guide,
+) {
+  await client.query(
+    `INSERT INTO stepdoc_v2.guides(workspace_id,id,slug,title,status,collection_id,version,doc_json,updated_at,created_at,write_id,updated_by)
+         VALUES($1,$2,$2,$3,$4,$5,1,$6,$7,$8,$9,$10)`,
+    [
+      principal.workspace_id,
+      guide.id,
+      guide.title,
+      guide.status,
+      guide.collectionId ?? null,
+      encode(guide),
+      guide.updatedAt,
+      guide.createdAt,
+      newId(),
+      actor(principal),
+    ],
+  )
+  await project(client, principal.workspace_id, guide)
 }
 export async function saveGuide(
   db: Database,
@@ -124,7 +141,8 @@ export async function saveGuide(
   )
     throw new ApiError('invalid_guide')
   try {
-    return await db.workspace(principal.workspace_id, async (client) => {
+    return await db.auth(async (client) => {
+      await requireLive(client, principal, 'guides:write')
       const old = await guideRow(client, principal.workspace_id, id)
       if (old.version !== expected || guide.version !== expected)
         throw new ApiError('conflict', 409, old.version)
@@ -148,7 +166,7 @@ export async function saveGuide(
           encode(guide),
           guide.updatedAt,
           newId(),
-          'token:' + principal.id,
+          actor(principal),
           principal.workspace_id,
           id,
           expected,
@@ -160,7 +178,7 @@ export async function saveGuide(
       }
       await project(client, principal.workspace_id, guide)
       return guide
-    })
+    }, principal.workspace_id)
   } catch (error) {
     databaseError(error)
   }
@@ -171,18 +189,14 @@ export async function deleteGuide(
   id: string,
 ) {
   validateId(id)
-  await db.workspace(principal.workspace_id, async (client) => {
+  await db.auth(async (client) => {
+    await requireLive(client, principal, 'guides:write')
     const result = await client.query(
       'UPDATE stepdoc_v2.guides SET deleted_at=$1,updated_by=$2 WHERE workspace_id=$3 AND id=$4 AND deleted_at IS NULL',
-      [
-        new Date().toISOString(),
-        'token:' + principal.id,
-        principal.workspace_id,
-        id,
-      ],
+      [new Date().toISOString(), actor(principal), principal.workspace_id, id],
     )
     if (result.rowCount !== 1) throw new ApiError('not_found', 404)
-  })
+  }, principal.workspace_id)
 }
 export async function versions(
   db: Database,

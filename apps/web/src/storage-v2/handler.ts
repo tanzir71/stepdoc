@@ -2,6 +2,7 @@ import { StorageError } from '@stepdoc/storage/adapter'
 import {
   ApiError,
   config,
+  extensionOrigin,
   hash,
   jsonBody,
   MAX_JSON_BYTES,
@@ -10,7 +11,17 @@ import {
 } from './config'
 import { Database } from './database'
 import { Objects } from './objects'
-import { allowsOrigin, authenticate } from './tokens'
+import { allowsOrigin } from './tokens'
+import { authenticate, current, logout } from './sessions'
+import { authEnabled } from './auth-state'
+import {
+  options as passkeyOptions,
+  verify as passkeyVerify,
+  passkeysAvailable,
+} from './passkeys'
+import { mailEnabled, requestCode, verifyCode } from './codes'
+import { claim, pairingCode, issue, list as devices, revoke } from './devices'
+import { commitCapture, stageCapture } from './captures'
 import {
   createGuide,
   deleteGuide,
@@ -19,7 +30,7 @@ import {
   saveGuide,
   versions,
 } from './guides'
-import { getBlob, putBlob } from './blobs'
+import { getBlob, putBlob, uploadForm } from './blobs'
 
 interface Backend {
   settings: Settings
@@ -52,7 +63,8 @@ export async function handleStorage(request: Request): Promise<Response> {
     'Cache-Control': 'no-store',
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'no-referrer',
-    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+    'Content-Security-Policy':
+      "default-src 'none'; connect-src 'self'; frame-ancestors 'none'",
     Vary: 'Origin',
   })
   if (new URL(request.url).protocol === 'https:')
@@ -80,11 +92,15 @@ export async function handleStorage(request: Request): Promise<Response> {
       failure.status,
     )
   }
-  for (const [key, value] of headers) response.headers.set(key, value)
+  for (const [key, value] of headers)
+    if (key !== 'set-cookie') response.headers.set(key, value)
+  for (const cookie of headers.getSetCookie())
+    response.headers.append('Set-Cookie', cookie)
   return response
 }
 async function dispatch(request: Request, headers: Headers) {
   const { db, objects, settings } = backend()
+  const c = { request, headers, db, settings }
   const url = new URL(request.url)
   if (
     !url.pathname.startsWith(settings.apiPath + '/') ||
@@ -100,7 +116,11 @@ async function dispatch(request: Request, headers: Headers) {
   if (/[\\\0]/.test(route)) throw new ApiError('not_found', 404)
   const origin = request.headers.get('origin')
   if (origin !== null) {
-    if (origin !== settings.origin && !(await allowsOrigin(db, origin)))
+    if (
+      origin !== settings.origin &&
+      !(route === 'pairing/claim' && extensionOrigin(origin)) &&
+      !(await allowsOrigin(db, origin))
+    )
       throw new ApiError('forbidden', 403)
     headers.set('Access-Control-Allow-Origin', origin)
     headers.set(
@@ -141,9 +161,9 @@ async function dispatch(request: Request, headers: Headers) {
     if (method !== 'GET') throw new ApiError('method_not_allowed', 405)
     await db.transaction(null, null, async (client) => {
       const migration = await client.query(
-        "SELECT 1 FROM stepdoc_v2.schema_migrations WHERE version='storage@1'",
+        "SELECT 1 FROM stepdoc_v2.schema_migrations WHERE version IN ('storage@1','auth-capture@1')",
       )
-      if (migration.rowCount !== 1)
+      if (migration.rowCount !== 2)
         throw new ApiError('storage_unavailable', 503)
     })
     await objects.check()
@@ -153,12 +173,12 @@ async function dispatch(request: Request, headers: Headers) {
       schema: 'stepdoc/guide@1',
       capabilities: {
         members: false,
-        passkeys: false,
-        emailCodes: false,
+        passkeys: authEnabled(settings) && passkeysAvailable(settings.origin),
+        emailCodes: authEnabled(settings) && mailEnabled(c),
         publicLinks: false,
         githubPages: false,
         mcp: false,
-        captureBlobUpload: false,
+        captureBlobUpload: true,
         maxUploadBytes: settings.maxUploadBytes,
         maxJsonBytes: MAX_JSON_BYTES,
       },
@@ -176,13 +196,75 @@ async function dispatch(request: Request, headers: Headers) {
         {
           id: 'sign-in',
           status: 'warn',
-          message:
-            'Browser sign-in and extension pairing are a later package. Private local administration provisions scoped API credentials.',
+          message: authEnabled(settings)
+            ? passkeysAvailable(settings.origin)
+              ? 'Passkey, recovery and configured email sign-in are available. Local administration provisions the first owner.'
+              : 'Recovery and configured email sign-in are available. Use a hostname to enable passkeys.'
+            : 'Configure the private authentication key before enabling sign-in and pairing.',
         },
       ],
     })
   }
-  const principal = await authenticate(db, request)
+  if (route === 'auth/session') {
+    if (method !== 'GET') throw new ApiError('method_not_allowed', 405)
+    return json(await current(c))
+  }
+  if (
+    [
+      'auth/passkey/options',
+      'auth/passkey/verify',
+      'auth/code/request',
+      'auth/code/verify',
+      'auth/recovery',
+      'auth/logout',
+      'pairing/claim',
+    ].includes(route)
+  ) {
+    if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    if (route === 'auth/logout') {
+      await logout(c)
+      return new Response(null, { status: 204 })
+    }
+    const input = await jsonBody(request)
+    if (route === 'auth/passkey/options')
+      return json(await passkeyOptions(c, input))
+    if (route === 'auth/passkey/verify')
+      return json(await passkeyVerify(c, input))
+    if (route === 'auth/code/request') {
+      await requestCode(c, input)
+      return json({ accepted: true }, 202)
+    }
+    if (route === 'auth/code/verify') return json(await verifyCode(c, input))
+    if (route === 'auth/recovery') return json(await verifyCode(c, input, true))
+    return json(await claim(c, input), 201)
+  }
+  const principal = await authenticate(c)
+  if (route === 'sessions') {
+    if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    requireScope(principal, 'capture:write')
+    return json(
+      await commitCapture(c, objects, principal, await jsonBody(request)),
+      201,
+    )
+  }
+  if (route === 'pairing/codes') {
+    if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    return json(await pairingCode(c, principal), 201)
+  }
+  if (route === 'tokens') {
+    if (method !== 'POST') throw new ApiError('method_not_allowed', 405)
+    return json(await issue(c, principal, await jsonBody(request)), 201)
+  }
+  if (route === 'devices') {
+    if (method !== 'GET') throw new ApiError('method_not_allowed', 405)
+    return json(await devices(c, principal))
+  }
+  const device = route.match(/^devices\/([^/]+)$/)
+  if (device) {
+    if (method !== 'DELETE') throw new ApiError('method_not_allowed', 405)
+    await revoke(c, principal, device[1]!)
+    return new Response(null, { status: 204 })
+  }
   if (route === 'guides') {
     if (method === 'GET') {
       requireScope(principal, 'guides:read')
@@ -242,6 +324,11 @@ async function dispatch(request: Request, headers: Headers) {
       return json(await versions(db, principal.workspace_id, id, version))
     }
     if (operation === 'blobs' && !version && method === 'POST') {
+      const form = await uploadForm(request, settings.maxUploadBytes)
+      if (form.has('captureUuid')) {
+        requireScope(principal, 'capture:write')
+        return json(await stageCapture(c, objects, principal, id, form), 201)
+      }
       requireScope(principal, 'guides:write')
       return json(
         await putBlob(
@@ -249,7 +336,7 @@ async function dispatch(request: Request, headers: Headers) {
           objects,
           principal,
           id,
-          request,
+          form,
           settings.maxUploadBytes,
         ),
         201,

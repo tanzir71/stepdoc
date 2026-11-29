@@ -29,9 +29,11 @@ export function readAppRoute(
 ): string {
   if (!isExtensionUrl(url)) {
     const path =
-      mount && url.pathname.startsWith(mount + '/')
-        ? url.pathname.slice(mount.length)
-        : url.pathname
+      mount && url.pathname === mount
+        ? '/'
+        : mount && url.pathname.startsWith(mount + '/')
+          ? url.pathname.slice(mount.length)
+          : url.pathname
     return path + url.search
   }
   try {

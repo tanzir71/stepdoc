@@ -76,6 +76,9 @@ export function config(
     bucket,
     storageUrl,
     storageKey,
+    authKey: env.STEPDOC_AUTH_KEY ?? '',
+    mailFrom: env.STEPDOC_MAIL_FROM ?? '',
+    smtp: smtpConfig(env),
     databaseUrl: env.STEPDOC_DATABASE_URL ?? '',
     maxUploadBytes: integer(
       env.STEPDOC_MAX_UPLOAD_BYTES ?? String(MAX_UPLOAD_BYTES),
@@ -85,12 +88,47 @@ export function config(
   }
 }
 export type Settings = ReturnType<typeof config>
+function smtpConfig(env: Readonly<Record<string, string | undefined>>) {
+  const host = env.STEPDOC_SMTP_HOST
+  if (!host) return null
+  if (
+    !/^[a-zA-Z0-9._-]+$/.test(host) ||
+    !['true', 'false', undefined].includes(env.STEPDOC_SMTP_SECURE)
+  )
+    throw new ApiError('invalid_options', 503)
+  const secure = env.STEPDOC_SMTP_SECURE === 'true'
+  const user = env.STEPDOC_SMTP_USER,
+    pass = env.STEPDOC_SMTP_PASSWORD
+  if (!!user !== !!pass) throw new ApiError('invalid_options', 503)
+  return {
+    host,
+    port: integer(env.STEPDOC_SMTP_PORT ?? (secure ? '465' : '587'), 65535),
+    secure,
+    requireTLS: !secure && !['localhost', '127.0.0.1'].includes(host),
+    ...(user && pass ? { auth: { user, pass } } : {}),
+  }
+}
+export interface Member {
+  id: string
+  workspace_id: string
+  email: string
+  name: string
+  role: 'owner' | 'editor' | 'viewer'
+}
 export interface Principal {
   id: string
   workspace_id: string
   scopes: ApiScope[]
   extension_id: string | null
+  kind?: 'token' | 'extension' | 'session'
+  member?: Member
+  created_by?: string | null
+  credentialHash?: string
 }
+export const actor = (principal: Principal) =>
+  `${principal.kind === 'session' ? 'member' : 'token'}:${principal.id}`
+export const memberId = (principal: Principal) =>
+  principal.kind === 'session' ? principal.id : (principal.created_by ?? null)
 export function requireScope(principal: Principal, scope: ApiScope) {
   if (!principal.scopes.includes('admin') && !principal.scopes.includes(scope))
     throw new ApiError('forbidden', 403)

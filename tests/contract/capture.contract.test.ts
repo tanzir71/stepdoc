@@ -340,13 +340,59 @@ describe('Storage API v1 capture ingestion', () => {
     const fetcher: typeof fetch = async (url, init) => {
       if (typeof init?.body === 'string')
         jsonSizes.push(Buffer.byteLength(init.body))
-      const response = await fetch(url, init)
-      if (init?.body instanceof FormData) {
-        staged.push(apiBlobKeySchema.parse(await response.clone().json()).key)
-        await denied(await request(`blobs/${staged.at(-1)!}`), 404, 'not_found')
-        await denied(await request(`guides/${input.id}`), 404, 'not_found')
+      let phase = 'request',
+        status: number | undefined
+      try {
+        const response = await fetch(url, init)
+        status = response.status
+        if (init?.body instanceof FormData) {
+          phase = 'stage-acknowledgement'
+          expect(response.status).toBe(201)
+          staged.push(apiBlobKeySchema.parse(await response.clone().json()).key)
+          phase = 'staged-blob-privacy'
+          const blob = await request(`blobs/${staged.at(-1)!}`)
+          status = blob.status
+          await denied(blob, 404, 'not_found')
+          phase = 'staged-guide-privacy'
+          const guide = await request(`guides/${input.id}`)
+          status = guide.status
+          await denied(guide, 404, 'not_found')
+        }
+        return response
+      } catch (error) {
+        const cause =
+          error && typeof error === 'object' && 'cause' in error
+            ? error.cause
+            : undefined
+        const code =
+          cause && typeof cause === 'object' && 'code' in cause
+            ? cause.code
+            : undefined
+        console.log('Large capture HTTP boundary', {
+          target: fixture.target,
+          phase,
+          status,
+          stagedCount: staged.length,
+          assertion: error instanceof Error && error.name === 'AssertionError',
+          cause:
+            typeof code === 'string' &&
+            [
+              'UND_ERR_REQ_CONTENT_LENGTH_MISMATCH',
+              'UND_ERR_RES_CONTENT_LENGTH_MISMATCH',
+              'UND_ERR_SOCKET',
+              'UND_ERR_INVALID_ARG',
+              'ECONNRESET',
+              'ECONNREFUSED',
+              'EPIPE',
+              'ENOTFOUND',
+              'ETIMEDOUT',
+              'ERR_INVALID_ARG_TYPE',
+            ].includes(code)
+              ? code
+              : 'unclassified',
+        })
+        throw error
       }
-      return response
     }
     const beforeWrite = vi.fn(async () => {
       expect(staged).toHaveLength(0)

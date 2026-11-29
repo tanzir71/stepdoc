@@ -8,6 +8,30 @@ const settings = {
   STEPDOC_STORAGE_KEY: 'local-unit-fixture-private-key',
 }
 describe('Node storage transport configuration', () => {
+  it('requires encrypted remote SMTP and rejects incomplete credentials or insecure option spelling', () => {
+    const smtp = {
+      ...settings,
+      STEPDOC_SMTP_HOST: 'smtp.fixture.test',
+      STEPDOC_SMTP_USER: 'fixture-user',
+      STEPDOC_SMTP_PASSWORD: 'fixture-password',
+    }
+    expect(config(smtp).smtp).toMatchObject({
+      port: 587,
+      secure: false,
+      requireTLS: true,
+      auth: { user: 'fixture-user', pass: 'fixture-password' },
+    })
+    expect(config({ ...smtp, STEPDOC_SMTP_SECURE: 'true' }).smtp).toMatchObject(
+      { port: 465, secure: true },
+    )
+    for (const invalid of [
+      { STEPDOC_SMTP_PASSWORD: '' },
+      { STEPDOC_SMTP_SECURE: 'FALSE' },
+      { STEPDOC_SMTP_PORT: '0' },
+      { STEPDOC_SMTP_HOST: 'smtp.fixture.test/path' },
+    ])
+      expect(() => config({ ...smtp, ...invalid })).toThrow()
+  })
   it('rejects remote plaintext origins, unsafe prefixes and invalid byte limits', () => {
     for (const value of [
       'http://remote.fixture.test',

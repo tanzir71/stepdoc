@@ -3,6 +3,7 @@ import { guideRow } from './guides'
 import { Objects } from './objects'
 import { ApiError, hash, readBounded, type Principal } from './config'
 import { randomBytes } from 'node:crypto'
+import { requireLive } from './sessions'
 
 export const validBlobKey = (key: string) =>
   /^[a-f0-9]{48}\.(?:png|webp)$/.test(key)
@@ -11,26 +12,12 @@ export async function putBlob(
   objects: Objects,
   principal: Principal,
   id: string,
-  request: Request,
+  form: FormData,
   maxBytes: number,
 ) {
   const current = await db.workspace(principal.workspace_id, (client) =>
     guideRow(client, principal.workspace_id, id),
   )
-  const contentType = request.headers.get('content-type')
-  if (!contentType?.toLowerCase().startsWith('multipart/form-data;'))
-    throw new ApiError('invalid_blob')
-  const bytes = await readBounded(request, maxBytes + 65536)
-  let form: FormData
-  try {
-    form = await new Request('https://private.invalid/', {
-      method: 'POST',
-      headers: { 'content-type': contentType },
-      body: bytes,
-    }).formData()
-  } catch {
-    throw new ApiError('invalid_blob')
-  }
   const entries = [...form]
   if (
     entries.length !== 3 ||
@@ -50,21 +37,14 @@ export async function putBlob(
   )
     throw new ApiError('invalid_blob')
   if (file.size > maxBytes) throw new ApiError('upload_too_large', 413)
-  if (file.size < 12) throw new ApiError('invalid_blob')
   const value = new Uint8Array(await file.arrayBuffer())
-  const png =
-    file.type === 'image/png' &&
-    [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => value[i] === n)
-  const webp =
-    file.type === 'image/webp' &&
-    Buffer.from(value.subarray(0, 4)).toString() === 'RIFF' &&
-    Buffer.from(value.subarray(8, 12)).toString() === 'WEBP'
-  if (!png && !webp) throw new ApiError('invalid_blob')
+  const extension = image(value, file.type, maxBytes)
   const sha256 = hash(value)
-  const key = randomBytes(24).toString('hex') + (png ? '.png' : '.webp')
+  const key = randomBytes(24).toString('hex') + '.' + extension
   await objects.put(key, value, file.type)
   try {
-    await db.workspace(principal.workspace_id, async (client) => {
+    await db.auth(async (client) => {
+      await requireLive(client, principal, 'guides:write')
       const result = await client.query(
         `INSERT INTO stepdoc_v2.blobs(key,workspace_id,guide_id,step_id,kind,mime,bytes,sha256,created_at)
          SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9 FROM stepdoc_v2.guides WHERE workspace_id=$2 AND id=$3 AND version=$10 AND deleted_at IS NULL`,
@@ -82,9 +62,8 @@ export async function putBlob(
         ],
       )
       if (result.rowCount !== 1) throw new ApiError('conflict', 409)
-    })
+    }, principal.workspace_id)
   } catch (error) {
-    // A lost commit acknowledgement must never delete a referenced image.
     const known = await db
       .workspace(principal.workspace_id, (client) =>
         client.query('SELECT key FROM stepdoc_v2.blobs WHERE key=$1', [key]),
@@ -94,6 +73,37 @@ export async function putBlob(
     if (!known?.rowCount) throw error
   }
   return { key }
+}
+export async function uploadForm(request: Request, maxBytes: number) {
+  const contentType = request.headers.get('content-type')
+  if (!contentType?.toLowerCase().startsWith('multipart/form-data;'))
+    throw new ApiError('invalid_blob')
+  const bytes = await readBounded(request, maxBytes + 65536)
+  let form: FormData
+  try {
+    form = await new Request('https://private.invalid/', {
+      method: 'POST',
+      headers: { 'content-type': contentType },
+      body: bytes,
+    }).formData()
+  } catch {
+    throw new ApiError('invalid_blob')
+  }
+  return form
+}
+/** Envelope validation only; images are never decoded or transformed on Node. */
+export function image(value: Uint8Array, mime: string, maxBytes: number) {
+  if (value.length > maxBytes) throw new ApiError('upload_too_large', 413)
+  if (value.length < 12) throw new ApiError('invalid_blob')
+  const png =
+    mime === 'image/png' &&
+    [137, 80, 78, 71, 13, 10, 26, 10].every((n, i) => value[i] === n)
+  const webp =
+    mime === 'image/webp' &&
+    Buffer.from(value.subarray(0, 4)).toString() === 'RIFF' &&
+    Buffer.from(value.subarray(8, 12)).toString() === 'WEBP'
+  if (!png && !webp) throw new ApiError('invalid_blob')
+  return png ? 'png' : 'webp'
 }
 export async function getBlob(
   db: Database,

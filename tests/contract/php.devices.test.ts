@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { expect as browserExpect, type Page } from '@playwright/test'
 import AxeBuilder from '@axe-core/playwright'
 import { readFile, writeFile } from 'node:fs/promises'
-import { phpAuthFixture as authFixture, type PhpAuthFixture as AuthFixture } from './auth-fixture'
+import { join } from 'node:path'
+import {
+  phpAuthFixture as authFixture,
+  type PhpAuthFixture as AuthFixture,
+} from './auth-fixture'
 import { authBrowser } from './auth-browser'
 import {
   issuedTokenSchema,
@@ -13,6 +17,32 @@ let fixture: AuthFixture
 let native: Awaited<ReturnType<typeof authBrowser>> | undefined
 let runtimeFailures: string[] = []
 const hook = (page: Page, name: string) => page.locator(`[data-sd="${name}"]`)
+// Separate transport completion from the unchanged five-second render checks.
+function reply(page: Page, path: string, method: string) {
+  const expected = new URL(path, fixture.server.api)
+  return page.waitForResponse(
+    (response) => {
+      const actual = new URL(response.url())
+      return (
+        response.request().method() === method &&
+        actual.origin === expected.origin &&
+        actual.pathname === expected.pathname
+      )
+    },
+    { timeout: path.startsWith('auth/') ? 25000 : 15000 },
+  )
+}
+async function requestAction(
+  page: Page,
+  path: string,
+  method: string,
+  status: number,
+  action: () => Promise<unknown>,
+) {
+  const [response] = await Promise.all([reply(page, path, method), action()])
+  expect(response.status()).toBe(status)
+  return response
+}
 beforeEach(async () => {
   runtimeFailures = []
   fixture = await authFixture()
@@ -51,7 +81,9 @@ async function signIn(role: 'owner' | 'editor' | 'viewer' = 'owner') {
   await page.goto(fixture.server.origin + '/tools/settings/devices')
   await hook(page, 'auth-method-email').click()
   await hook(page, 'auth-email').fill(fixture.members[role].email)
-  await hook(page, 'auth-submit').click()
+  await requestAction(page, 'auth/code/request', 'POST', 202, () =>
+    hook(page, 'auth-submit').click(),
+  )
   await browserExpect(hook(page, 'auth-code')).toBeVisible()
   try {
     await hook(page, 'auth-code').fill(
@@ -60,8 +92,14 @@ async function signIn(role: 'owner' | 'editor' | 'viewer' = 'owner') {
   } catch {
     throw new Error('Private fixture code could not be entered')
   }
-  await hook(page, 'auth-submit').click()
-  await hook(page, 'auth-continue').click()
+  await requestAction(page, 'auth/code/verify', 'POST', 200, () =>
+    hook(page, 'auth-submit').click(),
+  )
+  if (role === 'viewer') await hook(page, 'auth-continue').click()
+  else
+    await requestAction(page, 'devices', 'GET', 200, () =>
+      hook(page, 'auth-continue').click(),
+    )
   await browserExpect(
     page.getByRole('heading', { name: 'Devices & tokens', exact: true }),
   ).toBeVisible()
@@ -88,10 +126,13 @@ async function accessible(page: Page, name?: string) {
     await writeFile(file, tree + '\n')
   else expect(tree + '\n').toBe(await readFile(file, 'utf8'))
   await page.screenshot({
-    path: new URL(
-      `../../docs/v2/screens/${name}.png`,
-      import.meta.url,
-    ).pathname.replace(/^\/([A-Z]:)/i, '$1'),
+    path:
+      process.env.UPDATE_DEVICES_ARIA === '1'
+        ? new URL(
+            `../../docs/v2/screens/${name}.png`,
+            import.meta.url,
+          ).pathname.replace(/^\/([A-Z]:)/i, '$1')
+        : join(fixture.dataDir, name + '.png'),
   })
 }
 async function createForm(page: Page, name: string) {
@@ -118,7 +159,9 @@ describe('W08 real authenticated devices and tokens', () => {
   it('creates a one-use pairing, issues a shown-once scoped token, revokes it and preserves private persistence boundaries', async () => {
     const { page } = await signIn()
     await browserExpect(hook(page, 'devices-refresh')).toBeEnabled()
-    await hook(page, 'pairing-create').click()
+    await requestAction(page, 'pairing/codes', 'POST', 201, () =>
+      hook(page, 'pairing-create').click(),
+    )
     await browserExpect(hook(page, 'pairing-code')).toBeVisible()
     const code = await page.evaluate(
       () =>
@@ -153,12 +196,16 @@ describe('W08 real authenticated devices and tokens', () => {
       }),
     })
     expect(reused.status).toBe(400)
-    await hook(page, 'devices-refresh').click()
+    await requestAction(page, 'devices', 'GET', 200, () =>
+      hook(page, 'devices-refresh').click(),
+    )
     await browserExpect(
       page.getByText('W08 paired browser', { exact: true }),
     ).toBeVisible()
     await createForm(page, 'W08 read client')
-    await hook(page, 'token-submit').click()
+    await requestAction(page, 'tokens', 'POST', 201, () =>
+      hook(page, 'token-submit').click(),
+    )
     await browserExpect(hook(page, 'token-value')).toBeVisible()
     const token = await hook(page, 'token-value').inputValue()
     await native!.context.grantPermissions(
@@ -195,7 +242,7 @@ describe('W08 real authenticated devices and tokens', () => {
     expect(JSON.parse(persisted[0]!.scopes)).toEqual(['guides:read'])
     await hook(page, 'token-done').click()
     await assertPrivateAbsent(page, [token, paired.token])
-    await page.reload()
+    await requestAction(page, 'devices', 'GET', 200, () => page.reload())
     await browserExpect(
       page.getByText('W08 read client', { exact: true }),
     ).toBeVisible()
@@ -214,8 +261,44 @@ describe('W08 real authenticated devices and tokens', () => {
     await page
       .getByRole('button', { name: 'Revoke W08 read client', exact: true })
       .click()
-    await hook(page, 'device-revoke-confirm').click()
-    await browserExpect(page.getByRole('dialog')).not.toBeVisible()
+    let revokeDelayed = false,
+      revokeDelivered = false
+    await page.route(
+      (url) =>
+        url.pathname.startsWith(
+          new URL(fixture.server.api + 'devices/').pathname,
+        ),
+      async (route) => {
+        if (route.request().method() !== 'DELETE') {
+          await route.continue()
+          return
+        }
+        const response = await route.fetch()
+        revokeDelayed = true
+        await new Promise<void>((resolve) => setTimeout(resolve, 6000))
+        revokeDelivered = true
+        if (!page.isClosed()) await route.fulfill({ response })
+      },
+    )
+    const revokedId = new URL(page.url()).searchParams.get('device')!
+    try {
+      const [revoked, inventory] = await Promise.all([
+        reply(page, 'devices/' + encodeURIComponent(revokedId), 'DELETE'),
+        reply(page, 'devices', 'GET'),
+        hook(page, 'device-revoke-confirm').click(),
+      ])
+      expect(revoked.status()).toBe(204)
+      expect(inventory.status()).toBe(200)
+      expect(revokeDelayed && revokeDelivered).toBe(true)
+      await browserExpect(page.getByRole('dialog')).not.toBeVisible()
+    } catch (error) {
+      console.log('Revocation response boundary', {
+        delayed: revokeDelayed,
+        delivered: revokeDelivered,
+        busy: await hook(page, 'device-revoke-confirm').isDisabled(),
+      })
+      throw error
+    }
     await browserExpect(
       page.getByText('W08 read client', { exact: true }),
     ).not.toBeVisible()

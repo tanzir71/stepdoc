@@ -12,6 +12,7 @@ export async function nodeObjectsFixture(directory: string) {
     nextPutFails = false,
     redirectGet = false
   let heldPut: { entered: () => void; released: Promise<void> } | undefined
+  let heldGet: { entered: () => void; released: Promise<void> } | undefined
   const calls: { method: string; path: string; authorized: boolean }[] = []
   const server = createServer(async (request, response) => {
     const path = new URL(request.url ?? '/', 'http://local.invalid').pathname
@@ -105,6 +106,12 @@ export async function nodeObjectsFixture(directory: string) {
             fail(404)
             return
           }
+          if (heldGet) {
+            const held = heldGet
+            heldGet = undefined
+            held.entered()
+            await held.released
+          }
           response.writeHead(200, {
             'content-type': file.endsWith('.png') ? 'image/png' : 'image/webp',
             'content-length': bytes.length,
@@ -171,6 +178,17 @@ export async function nodeObjectsFixture(directory: string) {
         release = resolve
       })
       heldPut = { entered, released }
+      return { ready, release }
+    },
+    holdGet() {
+      let entered!: () => void, release!: () => void
+      const ready = new Promise<void>((resolve) => {
+          entered = resolve
+        }),
+        released = new Promise<void>((resolve) => {
+          release = resolve
+        })
+      heldGet = { entered, released }
       return { ready, release }
     },
     async corrupt(name: string) {

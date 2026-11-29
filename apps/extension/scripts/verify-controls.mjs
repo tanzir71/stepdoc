@@ -14,6 +14,7 @@ const server = createServer((_req, res) => {
 await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
 const base = `http://127.0.0.1:${server.address().port}`
 let context
+const collectCommandGarbage = process.argv.includes('--collect-command-garbage')
 try {
   const dir = fileURLToPath(new URL('../.output/chrome-mv3/', import.meta.url))
   context = await chromium.launchPersistentContext('', {
@@ -22,11 +23,14 @@ try {
     viewport: { width: 1800, height: 1800 },
     args: [
       '--disable-gpu',
+      ...(collectCommandGarbage ? ['--js-flags=--expose-gc'] : []),
       `--disable-extensions-except=${dir}`,
       `--load-extension=${dir}`,
     ],
   })
   const worker = await extensionWorker(context)
+  if (collectCommandGarbage)
+    assert.equal(await worker.evaluate(() => typeof globalThis.gc), 'function')
   const workerUrl = new URL(worker.url())
   const origin = `${workerUrl.protocol}//${workerUrl.host}`
   const failures = []
@@ -104,6 +108,37 @@ try {
   )
   await panel.addInitScript(() => {
     globalThis.sdRetainedImageEvents = 0
+    globalThis.sdControlReplies = []
+    const send = chrome.runtime.sendMessage.bind(chrome.runtime)
+    chrome.runtime.sendMessage = (...args) => {
+      const type = args[0]?.type
+      if (!['EDIT_REVIEW', 'GET_STATE'].includes(type)) return send(...args)
+      const entry = { type, settled: false }
+      globalThis.sdControlReplies.push(entry)
+      globalThis.sdControlReplies = globalThis.sdControlReplies.slice(-16)
+      const started = performance.now()
+      return send(...args).then(
+        (reply) => {
+          Object.assign(entry, {
+            settled: true,
+            elapsed: Math.round(performance.now() - started),
+            accepted: reply?.ok !== false,
+          })
+          return reply
+        },
+        (error) => {
+          Object.assign(entry, {
+            settled: true,
+            elapsed: Math.round(performance.now() - started),
+            rejected: true,
+            channelClosed: /message port closed|message channel closed/i.test(
+              error?.message ?? '',
+            ),
+          })
+          throw error
+        },
+      )
+    }
     const callbacks = new Map()
     const add = chrome.storage.onChanged.addListener.bind(
       chrome.storage.onChanged,
@@ -412,7 +447,35 @@ try {
   await expect(selection).toBeEnabled()
   await selection.focus()
   await expect(selection).toBeFocused()
+  if (collectCommandGarbage)
+    await worker.evaluate(() => {
+      globalThis.sdReviewWriteStarted = false
+      globalThis.sdReviewWriteOriginal = chrome.storage.local.set
+      const set = chrome.storage.local.set.bind(chrome.storage.local)
+      chrome.storage.local.set = (value) => {
+        const reviewWrite =
+          value.captureReview?.revision === 1 && value.steps?.length === 24
+        if (reviewWrite) {
+          globalThis.sdReviewWriteStarted = true
+          globalThis.gc()
+        }
+        const write = set(value)
+        if (reviewWrite) globalThis.gc()
+        return write
+      }
+    })
   await panel.keyboard.press('Alt+ArrowDown')
+  if (collectCommandGarbage) {
+    await expect
+      .poll(() => worker.evaluate(() => globalThis.sdReviewWriteStarted), {
+        timeout: 20000,
+      })
+      .toBe(true)
+    for (let cycle = 0; cycle < 3; cycle++)
+      await worker.evaluate(() => {
+        globalThis.gc()
+      })
+  }
   // This durable edit rewrites more than 71 MiB. Await the real UI command
   // acknowledgement within the existing large-operation budget, then verify
   // the committed order with the unchanged five-second metadata assertion.
@@ -442,8 +505,18 @@ try {
         }, retained.stepId)
         .catch(() => ({ workerUnavailable: true })),
     )
+    console.log(
+      'Large-review reply metadata',
+      await panel.evaluate(() => globalThis.sdControlReplies),
+    )
     throw error
   }
+  if (collectCommandGarbage)
+    await worker.evaluate(() => {
+      chrome.storage.local.set = globalThis.sdReviewWriteOriginal
+      delete globalThis.sdReviewWriteOriginal
+      delete globalThis.sdReviewWriteStarted
+    })
   await expect
     .poll(async () => (await message('GET_STATE')).capturedSteps[1]?.id)
     .toBe(retained.stepId)

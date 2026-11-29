@@ -233,7 +233,15 @@ export function App() {
           </span>
           <span className="workspace-copy">
             <strong>{hosted?.session.workspace.name ?? 'This browser'}</strong>
-            <span>{hosted ? 'Shared hosting · PHP' : 'Local storage'}</span>
+            <span>
+              {hosted
+                ? {
+                    'php-sqlite': 'Shared hosting · PHP',
+                    cloudflare: 'Cloudflare · D1 + R2',
+                    'node-postgres': 'Node + Postgres',
+                  }[hosted.health.target]
+                : 'Local storage'}
+            </span>
           </span>
           <Icon name="chevron-down" />
         </button>

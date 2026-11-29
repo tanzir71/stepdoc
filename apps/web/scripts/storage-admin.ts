@@ -1,6 +1,8 @@
 import { loadEnvFile } from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { resolve } from 'node:path'
+import { writeFile } from 'node:fs/promises'
+import { randomBytes } from 'node:crypto'
 import { admin } from '../src/storage-v2/admin'
 import { ApiError, config } from '../src/storage-v2/config'
 import { Objects } from '../src/storage-v2/objects'
@@ -10,24 +12,40 @@ try {
   if (
     !command ||
     extra.length ||
-    (option !== undefined && (option !== '--env-file' || !file))
+    (option !== undefined &&
+      (!['--env-file', '--auth-key-file'].includes(option) || !file))
   )
     throw new ApiError('invalid_options')
   try {
     loadEnvFile(
-      file
+      option === '--env-file' && file
         ? resolve(file)
         : fileURLToPath(new URL('../.env.local', import.meta.url)),
     )
   } catch (error) {
     if (
-      file ||
+      option === '--env-file' ||
       !error ||
       typeof error !== 'object' ||
       !('code' in error) ||
       error.code !== 'ENOENT'
     )
       throw error
+  }
+  if (!option) {
+    try {
+      loadEnvFile(fileURLToPath(new URL('../.dev.vars', import.meta.url)))
+    } catch (error) {
+      if (
+        !(
+          error &&
+          typeof error === 'object' &&
+          'code' in error &&
+          error.code === 'ENOENT'
+        )
+      )
+        throw error
+    }
   }
   const chunks: Buffer[] = []
   let size = 0
@@ -47,7 +65,27 @@ try {
     throw new ApiError('invalid_options')
   }
   let result: unknown
-  if (command === 'bucket:create') {
+  if (command === 'auth-key:create') {
+    if (
+      option === '--env-file' ||
+      !input ||
+      typeof input !== 'object' ||
+      Array.isArray(input) ||
+      Object.keys(input).length
+    )
+      throw new ApiError('invalid_options')
+    const path =
+      option === '--auth-key-file'
+        ? resolve(file!)
+        : fileURLToPath(new URL('../.dev.vars', import.meta.url))
+    await writeFile(
+      path,
+      'STEPDOC_AUTH_KEY=' + randomBytes(32).toString('hex') + '\n',
+      { flag: 'wx', mode: 0o600 },
+    )
+    result = { created: true }
+  } else if (option === '--auth-key-file') throw new ApiError('invalid_options')
+  else if (command === 'bucket:create') {
     if (
       !input ||
       typeof input !== 'object' ||

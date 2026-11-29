@@ -8,6 +8,16 @@ import AxeBuilder from '@axe-core/playwright'
 
 const output = new URL('../.output/', import.meta.url)
 const defaultGpu = process.argv.includes('--default-gpu')
+const commandBudget = 15_000
+function boundedCommand(promise) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Capture command timed out')),
+      commandBudget,
+    )
+    promise.then(resolve, reject).finally(() => clearTimeout(timer))
+  })
+}
 for (const target of ['chrome', 'edge', 'firefox']) {
   const dir = new URL(`${target}-mv3/`, output)
   const manifest = JSON.parse(
@@ -176,7 +186,7 @@ try {
     renderer: gpu.auxAttributes?.glRenderer,
   })
   await browserSession.detach()
-  context.setDefaultTimeout(15_000)
+  context.setDefaultTimeout(commandBudget)
   async function openedPage(action) {
     const previous = new Set(context.pages())
     await action()
@@ -196,7 +206,9 @@ try {
   )
   const worker = await extensionWorker(context)
   let workerClosed = false
-  worker.on('close', () => { workerClosed = true })
+  worker.on('close', () => {
+    workerClosed = true
+  })
   const workerUrl = new URL(worker.url())
   const origin = `${workerUrl.protocol}//${workerUrl.host}`
   assert(
@@ -212,6 +224,77 @@ try {
     )
     .toEqual({ openPanelOnActionClick: true })
   const panel = await context.newPage()
+  let nativePhase = 'capture'
+  let commandIndex = 0
+  const evaluatePanel = panel.evaluate.bind(panel)
+  const panelCommand = async (fn, argument) => {
+    const index = ++commandIndex
+    try {
+      return await boundedCommand(evaluatePanel(fn, argument))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : ''
+      const state = await boundedCommand(
+        worker.evaluate(async () => {
+          const state = await chrome.storage.local.get([
+            'recording',
+            'captureReview',
+            'captureError',
+            'capturedSteps',
+          ])
+          const phases = [
+            'prepare',
+            'walkthrough',
+            'read-state',
+            'target',
+            'stop-writer',
+            'stop-notify',
+            'drain',
+            'reset',
+            'frame',
+            'arm',
+            'arm-write',
+            'handshake',
+            'notify',
+            'done',
+            'writer',
+            'clear-previews',
+            'write-state',
+            'read',
+            'write',
+            'reply',
+          ]
+          const progress = Object.fromEntries(
+            ['start', 'cancel', 'review'].map((operation) => {
+              const phase = performance
+                .getEntriesByName('stepdoc:capture:' + operation)
+                .at(-1)?.detail
+              return [operation, phases.includes(phase) ? phase : 'unavailable']
+            }),
+          )
+          return {
+            recording: !!state.recording,
+            phase: state.captureReview?.phase,
+            failed: !!state.captureError,
+            count: state.capturedSteps?.length,
+            progress,
+            io: globalThis.sdAckIo
+              ?.filter((entry) => !entry.settled || entry.elapsed > 200)
+              .slice(-16),
+          }
+        }),
+      ).catch(() => ({ stateUnavailable: true }))
+      console.log('Native command boundary', {
+        index,
+        nativePhase,
+        state,
+        channelClosed: /message (?:port|channel).*closed|channel closed/i.test(
+          message,
+        ),
+        timedOut: /timed out/i.test(message),
+      })
+      throw error
+    }
+  }
   await panel.goto(`${origin}/sidepanel.html`)
   await expect(
     panel.getByRole('heading', { name: 'StepDoc', exact: true }),
@@ -385,7 +468,8 @@ try {
     chrome.tabs.sendMessage = async (tabId, message, options) => {
       if (
         tabId === globalThis.sdHeldChild.tabId &&
-        message.type === 'STATE' && message.recording &&
+        message.type === 'STATE' &&
+        message.recording &&
         options?.frameId === undefined
       ) {
         globalThis.sdHeldChild.count++
@@ -397,18 +481,28 @@ try {
   }, fixture.url())
   await fixture.bringToFront()
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'START' })),
     { ok: true },
   )
-  await fixture.frameLocator('#capture-frame')
-    .getByRole('button', { name: 'Frame action' }).click()
-  await expect.poll(async () => worker.evaluate(async () =>
-    (await chrome.storage.local.get('capturedSteps')).capturedSteps?.length,
-  )).toBe(1)
+  await fixture
+    .frameLocator('#capture-frame')
+    .getByRole('button', { name: 'Frame action' })
+    .click()
+  await expect
+    .poll(async () =>
+      worker.evaluate(
+        async () =>
+          (await chrome.storage.local.get('capturedSteps')).capturedSteps
+            ?.length,
+      ),
+    )
+    .toBe(1)
   const childStart = await worker.evaluate(async () => {
     const held = globalThis.sdHeldChild
     chrome.tabs.sendMessage = globalThis.sdChildSend
-    await chrome.tabs.sendMessage(held.tabId, held.message, { frameId: held.childId })
+    await chrome.tabs.sendMessage(held.tabId, held.message, {
+      frameId: held.childId,
+    })
     delete globalThis.sdChildSend
     delete globalThis.sdHeldChild
     const { capturedSteps } = await chrome.storage.local.get('capturedSteps')
@@ -417,10 +511,12 @@ try {
   assert(childStart.delayed > 0)
   assert.deepEqual(childStart.frame, ['#capture-frame'])
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'CANCEL' })),
     { ok: true },
   )
-  console.log('Start armed the child producer before acknowledging a top-first broadcast')
+  console.log(
+    'Start armed the child producer before acknowledging a top-first broadcast',
+  )
   // A tab-wide send can acknowledge through a child before the top-frame
   // producer receives STATE. Hold that delivery while keeping the real child
   // response; a successful Start must explicitly arm the top frame first.
@@ -435,7 +531,8 @@ try {
     chrome.tabs.sendMessage = async (tabId, message, options) => {
       if (
         tabId === globalThis.sdHeldSource.tabId &&
-        message.type === 'STATE' && message.recording &&
+        message.type === 'STATE' &&
+        message.recording &&
         options?.frameId === undefined
       ) {
         globalThis.sdHeldSource.count++
@@ -449,7 +546,7 @@ try {
   // Focus that source explicitly after the preceding editor/download checks.
   await fixture.bringToFront()
   assert.deepEqual(
-    await panel.evaluate(
+    await panelCommand(
       (url) => chrome.runtime.sendMessage({ type: 'START', url }),
       fixture.url(),
     ),
@@ -524,7 +621,9 @@ try {
     return held.count
   })
   assert(heldDeliveries > 0, 'Top-frame delivery ordering was not exercised')
-  console.log('Start armed the top-frame producer before acknowledging a child-first broadcast')
+  console.log(
+    'Start armed the top-frame producer before acknowledging a child-first broadcast',
+  )
   const captured = await worker.evaluate(
     async () => (await chrome.storage.local.get('steps')).steps,
   )
@@ -536,7 +635,7 @@ try {
   )
   const legacyGuide = await openedPage(async () => {
     assert.deepEqual(
-      await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'STOP' })),
+      await panelCommand(() => chrome.runtime.sendMessage({ type: 'STOP' })),
       { ok: true },
     )
   })
@@ -560,7 +659,7 @@ try {
   // The old drain/error response must not own or stop the new session.
   await fixture.bringToFront()
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'START' })),
     { ok: true },
   )
   await fixture.getByRole('button', { name: 'Save fixture' }).click()
@@ -578,9 +677,9 @@ try {
       (await chrome.storage.local.get('capturedSteps')).capturedSteps[0].id,
   )
   await fixture.getByRole('button', { name: 'Save fixture' }).click()
-  await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
+  await panelCommand(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'START' })),
     { ok: true },
   )
   await fixture.getByRole('button', { name: 'Save fixture' }).click()
@@ -607,20 +706,28 @@ try {
     ),
     oldId,
   )
-  await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
+  await panelCommand(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
   await fixture.goto(`${base}/contract?private=PRIVATE_QUERY#PRIVATE_FRAGMENT`)
   await fixture.bringToFront()
   const contractStartAt = performance.now()
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })).catch(async (error) => {
-      const state = await panel.evaluate(async () => {
+    await panelCommand(() =>
+      chrome.runtime.sendMessage({ type: 'START' }),
+    ).catch(async (error) => {
+      const state = await panelCommand(async () => {
         const snapshot = await chrome.storage.local.get([
-          'recording', 'captureReview', 'captureError', 'capturedSteps',
+          'recording',
+          'captureReview',
+          'captureError',
+          'capturedSteps',
         ])
         return {
           recording: !!snapshot.recording,
-          phase: ['idle', 'starting', 'recording', 'paused', 'review'].includes(snapshot.captureReview?.phase)
-            ? snapshot.captureReview.phase : 'unknown',
+          phase: ['idle', 'starting', 'recording', 'paused', 'review'].includes(
+            snapshot.captureReview?.phase,
+          )
+            ? snapshot.captureReview.phase
+            : 'unknown',
           failed: !!snapshot.captureError,
           count: snapshot.capturedSteps?.length ?? 0,
         }
@@ -862,9 +969,7 @@ try {
         recording: true,
         phase: 'recording',
       })
-      await expect(
-        panel.locator('[data-sd="capture-review"]'),
-      ).toBeEnabled()
+      await expect(panel.locator('[data-sd="capture-review"]')).toBeEnabled()
     } catch (error) {
       console.log('Reload capture diagnostic', {
         reload,
@@ -885,11 +990,12 @@ try {
     )
     console.log(`Capture document replacement verified: reload ${reload}`)
   }
+  nativePhase = 'after-reload-stop'
   const reloadedSteps = await worker.evaluate(
     async () => (await chrome.storage.local.get('capturedSteps')).capturedSteps,
   )
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'STOP' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'STOP' })),
     { ok: true },
   )
   assert(!JSON.stringify(uploaded).includes('PRIVATE_TYPED_'))
@@ -914,9 +1020,10 @@ try {
   // A metadata-limit failure must stop and block upload, preserving only prior
   // already-redacted steps and exposing a data-free status to the capture UI.
   await fixture.bringToFront()
+  nativePhase = 'metadata-failure'
   await fixture.goto(`${base}/failure`)
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'START' })),
     { ok: true },
   )
   await fixture
@@ -938,15 +1045,15 @@ try {
   )
   const previousUpload = JSON.stringify(uploaded)
   assert.equal(
-    (await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'STOP' })))
-      .ok,
+    (await panelCommand(() => chrome.runtime.sendMessage({ type: 'STOP' }))).ok,
     false,
   )
   assert.equal(JSON.stringify(uploaded), previousUpload)
-  await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
+  await panelCommand(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
   await fixture.goto(`${base}/fixture`)
   // Switch away and back while the real screenshot API is in flight. An active
   // tab check alone after capture cannot detect this; activation epochs must.
+  nativePhase = 'activation-recovery'
   const other = await context.newPage()
   await other.goto(`${base}/other-tab`)
   const otherId = await worker.evaluate(
@@ -961,7 +1068,7 @@ try {
       (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id,
   )
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'START' })),
     { ok: true },
   )
   await worker.evaluate(
@@ -999,8 +1106,7 @@ try {
   )
   const beforeBlockedUpload = JSON.stringify(uploaded)
   assert.equal(
-    (await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'STOP' })))
-      .ok,
+    (await panelCommand(() => chrome.runtime.sendMessage({ type: 'STOP' }))).ok,
     false,
   )
   assert.equal(JSON.stringify(uploaded), beforeBlockedUpload)
@@ -1009,14 +1115,15 @@ try {
     delete globalThis.sdTestCaptureOriginal
     delete globalThis.sdTestCaptureSwitched
   })
-  await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
+  await panelCommand(() => chrome.runtime.sendMessage({ type: 'CANCEL' }))
   await other.close()
   // A failed upload must remain retryable in the service worker; blob URL APIs
   // are unavailable there. The recovery download contains already-redacted data.
+  nativePhase = 'upload-retry'
   rejectUpload = true
   await fixture.bringToFront()
   assert.deepEqual(
-    await panel.evaluate(
+    await panelCommand(
       (url) => chrome.runtime.sendMessage({ type: 'START', url }),
       fixture.url(),
     ),
@@ -1061,8 +1168,7 @@ try {
     throw error
   }
   assert.equal(
-    (await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'STOP' })))
-      .ok,
+    (await panelCommand(() => chrome.runtime.sendMessage({ type: 'STOP' }))).ok,
     false,
   )
   assert(
@@ -1073,7 +1179,7 @@ try {
   )
   rejectUpload = false
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'RETRY' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'RETRY' })),
     { ok: true },
   )
   assert.equal(
@@ -1087,16 +1193,16 @@ try {
   // testing Start/Cancel; the newly created editor may still be loading.
   await fixture.bringToFront()
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'START' })),
     { ok: true },
   )
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'CANCEL' })),
     { ok: true },
   )
   assert.equal(
     (
-      await panel.evaluate(() =>
+      await panelCommand(() =>
         chrome.runtime.sendMessage({ type: 'GET_STATE' }),
       )
     ).recording,
@@ -1105,64 +1211,174 @@ try {
   // The producer can apply STATE but never reply (for example a torn-down
   // response channel). Cancellation must settle after the bounded handshake,
   // and a late acknowledgement must not resurrect the canceled session.
+  nativePhase = 'held-handshake'
   const beforeHandshakeFailure = JSON.stringify(uploaded)
   await fixture.bringToFront()
   await worker.evaluate(() => {
     globalThis.sdAckSend = chrome.tabs.sendMessage
     globalThis.sdAckTrace = []
+    globalThis.sdAckIo = []
+    globalThis.sdAckRestore = []
+    for (const [api, names] of [
+      [chrome.storage.local, ['get', 'set']],
+      [chrome.action, ['setBadgeText', 'setBadgeBackgroundColor']],
+      [chrome.tabs, ['query']],
+    ])
+      for (const name of names) {
+        const original = api[name]
+        globalThis.sdAckRestore.push(() => {
+          api[name] = original
+        })
+        api[name] = (...args) => {
+          const entry = { operation: name, settled: false }
+          globalThis.sdAckIo.push(entry)
+          if (globalThis.sdAckIo.length > 1000) globalThis.sdAckIo.shift()
+          const started = performance.now()
+          return original.apply(api, args).then(
+            (result) => {
+              Object.assign(entry, {
+                settled: true,
+                elapsed: Math.round(performance.now() - started),
+              })
+              return result
+            },
+            (error) => {
+              Object.assign(entry, {
+                settled: true,
+                rejected: true,
+                elapsed: Math.round(performance.now() - started),
+              })
+              throw error
+            },
+          )
+        }
+      }
     const send = chrome.tabs.sendMessage.bind(chrome.tabs)
     chrome.tabs.sendMessage = async (tabId, message, options) => {
-      const trace = message.type === 'STATE' ? {
-        recording: !!message.recording, frame: options?.frameId ?? null,
-        settled: false, rejected: false, held: false,
-      } : undefined
-      if (trace && globalThis.sdAckTrace.length < 100) globalThis.sdAckTrace.push(trace)
+      const trace =
+        message.type === 'STATE'
+          ? {
+              recording: !!message.recording,
+              frame: options?.frameId ?? null,
+              settled: false,
+              rejected: false,
+              held: false,
+            }
+          : undefined
+      if (trace && globalThis.sdAckTrace.length < 100)
+        globalThis.sdAckTrace.push(trace)
       const request = send(tabId, message, options)
-      if (trace) void request.then(
-        () => { trace.settled = true },
-        () => { trace.settled = true; trace.rejected = true },
-      )
-      if (message.type === 'STATE' && message.recording && options?.frameId === 0) {
+      if (trace)
+        void request.then(
+          () => {
+            trace.settled = true
+          },
+          () => {
+            trace.settled = true
+            trace.rejected = true
+          },
+        )
+      if (
+        message.type === 'STATE' &&
+        message.recording &&
+        options?.frameId === 0
+      ) {
         await request
         trace.held = true
         globalThis.sdAckHeld = true
-        return new Promise((resolve) => { globalThis.sdAckRelease = resolve })
+        return new Promise((resolve) => {
+          globalThis.sdAckRelease = resolve
+        })
       }
       return request
     }
   })
-  const pendingStart = panel.evaluate(() =>
+  const pendingStart = panelCommand(() =>
     chrome.runtime.sendMessage({ type: 'START' }),
   ).catch((error) => {
     const message = error instanceof Error ? error.message : ''
     console.log('Held-handshake Start transport failure', {
-      channelClosed: /message (?:port|channel).*closed|channel closed/i.test(message),
+      channelClosed: /message (?:port|channel).*closed|channel closed/i.test(
+        message,
+      ),
       targetClosed: /target.*closed/i.test(message),
       contextDestroyed: /context.*destroyed/i.test(message),
       timeout: /timeout|timed out/i.test(message),
     })
     return null
   })
-  await expect.poll(() => worker.evaluate(() => globalThis.sdAckHeld)).toBe(true)
-  const pendingCancel = panel.evaluate(() =>
+  await expect
+    .poll(() => worker.evaluate(() => globalThis.sdAckHeld))
+    .toBe(true)
+  const pendingCancel = panelCommand(() =>
     chrome.runtime.sendMessage({ type: 'CANCEL' }),
-  ).catch(() => null)
+  ).catch((error) => {
+    const message = error instanceof Error ? error.message : ''
+    console.log('Held-handshake Cancel transport failure', {
+      channelClosed: /message (?:port|channel).*closed|channel closed/i.test(
+        message,
+      ),
+      targetClosed: /target.*closed/i.test(message),
+      contextDestroyed: /context.*destroyed/i.test(message),
+      timeout: /timeout|timed out/i.test(message),
+    })
+    return null
+  })
   const startReply = await pendingStart
   if (!startReply)
-    console.log('Held-handshake state', await worker.evaluate(async () => {
-      const state = await chrome.storage.local.get([
-        'recording', 'captureError', 'captureReview', 'steps',
-      ])
-      return {
-        recording: state.recording, failed: !!state.captureError,
-        phase: state.captureReview?.phase, count: state.steps?.length,
-        stateReplies: globalThis.sdAckTrace,
-      }
-    }).catch(() => ({ workerUnavailable: true })))
+    console.log(
+      'Held-handshake state',
+      await worker
+        .evaluate(async () => {
+          const state = await chrome.storage.local.get([
+            'recording',
+            'captureError',
+            'captureReview',
+            'steps',
+          ])
+          return {
+            recording: state.recording,
+            failed: !!state.captureError,
+            phase: state.captureReview?.phase,
+            count: state.steps?.length,
+            stateReplies: globalThis.sdAckTrace,
+            io: globalThis.sdAckIo
+              .filter((entry) => !entry.settled || entry.elapsed > 200)
+              .slice(-16),
+          }
+        })
+        .catch(() => ({ workerUnavailable: true })),
+    )
   assert.deepEqual(startReply, {
-    ok: false, error: 'Capture operation failed',
+    ok: false,
+    error: 'Capture operation failed',
   })
-  assert.deepEqual(await pendingCancel, { ok: true })
+  const cancelReply = await pendingCancel
+  if (!cancelReply)
+    console.log('Held-handshake Cancel state', {
+      workerClosed,
+      ...(await worker
+        .evaluate(async () => {
+          const state = await chrome.storage.local.get([
+            'recording',
+            'captureError',
+            'captureReview',
+            'steps',
+          ])
+          return {
+            recording: state.recording,
+            failed: !!state.captureError,
+            phase: state.captureReview?.phase,
+            count: state.steps?.length,
+            stateReplies: globalThis.sdAckTrace,
+            io: globalThis.sdAckIo
+              .filter((entry) => !entry.settled || entry.elapsed > 200)
+              .slice(-16),
+          }
+        })
+        .catch(() => ({ workerUnavailable: true }))),
+    })
+  assert.deepEqual(cancelReply, { ok: true })
   await worker.evaluate(() => {
     chrome.tabs.sendMessage = globalThis.sdAckSend
     globalThis.sdAckRelease({ ok: true })
@@ -1170,36 +1386,54 @@ try {
     delete globalThis.sdAckRelease
     delete globalThis.sdAckHeld
     delete globalThis.sdAckTrace
+    for (const restore of globalThis.sdAckRestore) restore()
+    delete globalThis.sdAckRestore
+    delete globalThis.sdAckIo
   })
   const canceledState = await worker.evaluate(async () => {
     const state = await chrome.storage.local.get([
-      'recording', 'captureError', 'captureReview', 'steps',
+      'recording',
+      'captureError',
+      'captureReview',
+      'steps',
     ])
     return {
-      recording: state.recording, error: state.captureError,
-      phase: state.captureReview?.phase, count: state.steps?.length,
+      recording: state.recording,
+      error: state.captureError,
+      phase: state.captureReview?.phase,
+      count: state.steps?.length,
     }
   })
   assert.deepEqual(canceledState, {
-    recording: false, error: null, phase: 'idle', count: 0,
+    recording: false,
+    error: null,
+    phase: 'idle',
+    count: 0,
   })
   assert.equal(JSON.stringify(uploaded), beforeHandshakeFailure)
+  nativePhase = 'post-handshake-restart'
   await panel.bringToFront()
   await expect(panel.locator('[data-sd="capture-start"]')).toBeEnabled()
   await fixture.bringToFront()
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'START' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'START' })),
     { ok: true },
   )
   await fixture.getByRole('button', { name: 'Save fixture' }).click()
-  await expect.poll(async () => worker.evaluate(async () =>
-    (await chrome.storage.local.get('steps')).steps?.length,
-  )).toBe(1)
+  await expect
+    .poll(async () =>
+      worker.evaluate(
+        async () => (await chrome.storage.local.get('steps')).steps?.length,
+      ),
+    )
+    .toBe(1)
   assert.deepEqual(
-    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'CANCEL' })),
+    await panelCommand(() => chrome.runtime.sendMessage({ type: 'CANCEL' })),
     { ok: true },
   )
-  console.log('Source handshake timeout, cancellation, late reply and new-session recovery verified')
+  console.log(
+    'Source handshake timeout, cancellation, late reply and new-session recovery verified',
+  )
   assert.deepEqual(failures, [], 'Extension runtime failed')
   console.log(
     'Built-extension verification passed: three manifests/assets, native local library/editor/history/image/export workers, two-theme axe, trusted fill/select/key/frame/shadow/SPA metadata, reference-only storage, field pixels, acknowledged Starts and three distinct same-URL reloads with ready controls/masked pixels, fail-closed capture, legacy upload/recovery/retry/cancel.',

@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run && playwright test && pnpm --filter @stepdoc/contract test:node && pnpm --filter @stepdoc/contract test:node:extension",
-    "storage:admin": "tsx scripts/storage-admin.ts"
+    "storage:admin": "tsx scripts/storage-admin.ts",
+    "storage:migrate-v1": "tsx scripts/migrate-v1.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "6.3.1",

@@ -14,7 +14,9 @@ Day 4 adds the existing hosted SPA, passkey/recovery/optional-email sign-in,
 extension pairing and private capture ingestion. Set `STEPDOC_NODE_V2=1` to
 serve the v2 app and block legacy Next pages/API/image-processing routes.
 Without that explicit flag the legacy single-user app remains private, as
-required by its setup instructions. v1 data migration, collaboration, public
+required by its setup instructions. The [local v1 migration tool](MIGRATE_V1.md)
+copies selected legacy guides/images into private v2 drafts with client masking
+and safe reruns. Collaboration, public
 publishing and full target parity remain later work; health advertises only
 implemented capabilities.
 

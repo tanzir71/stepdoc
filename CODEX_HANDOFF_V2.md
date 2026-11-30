@@ -239,6 +239,7 @@ Port v1 editor behaviour into `apps/app` and restyle to Figma. Notable v2 additi
 | `site-options`, `site-options-open`, `site-scope`, `site-title`, `site-base-url`, `site-download` | W05 documentation site ZIP; URL-backed `?site=guide\|collection\|library`, native fields, public redaction gate and cancellation through `export-cancel-job` |
 | `site-home`, `site-search-open`, `site-search`, `site-guide-open`, `site-empty`, `site-feedback` | Downloaded library navigation, query-backed native search, complete collection lists and live feedback |
 | `docs-download-kit` | Installation docs: complete compiled offline-client kit; adjacent SHA-256 list and exact-kit smoke receipt |
+| `docs-node-migration` | Installation docs: explicit private Node v1 migration setup, client masking and safe retry instructions |
 | `docs-download-<php\|cloudflare\|node\|static>`, `php-key-generate`, `php-key-value`, `php-key-download`, `php-key-clear` | Per-target deployment downloads and browser-only private PHP bootstrap key/hash creation; keys never enter URLs or persistence |
 | `site-view-<guide\|text\|json\|md\|playwright>`, `site-print`, `site-copy`, `site-copy-prompt`, `site-download-<0\|1\|2\|3>` | Published views, native PDF printing, clipboard fallback and JSON/Markdown/Playwright/SKILL companions; stable `#step-n` anchors |
 | `route-library`, `route-reload` | Editor chunk loading/error recovery |

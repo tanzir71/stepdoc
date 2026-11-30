@@ -58,7 +58,7 @@ is created by these commands.
 
 The [Cloudflare Worker](servers/worker/README.md) serves the hosted app with passkey/recovery/optional-email sign-in, extension pairing, scoped capture uploads, D1 guide/history storage and private R2 images. Local first-owner setup works without email. Run `pnpm test:contract --target=worker` and `pnpm --filter @stepdoc/contract test:worker:extension` for actual local bindings, browser sign-in and loaded-extension checks.
 
-The [Node target](apps/web/STORAGE_V2.md) serves the v2 SPA and Storage API through Next.js, a separate Postgres schema and private Supabase Storage. Passkey/recovery/optional-email sign-in, extension pairing and capture ingestion have automated local Postgres/browser/compiled-extension coverage. Set `STEPDOC_NODE_V2=1` to enable the hosted app and block legacy routes. Run `pnpm test:contract --target=node`. v1 migration and full target parity remain later packages; legacy mode stays private.
+The [Node target](apps/web/STORAGE_V2.md) serves the v2 SPA and Storage API through Next.js, a separate Postgres schema and private Supabase Storage. Passkey/recovery/optional-email sign-in, extension pairing and capture ingestion have automated local Postgres/browser/compiled-extension coverage. Set `STEPDOC_NODE_V2=1` to enable the hosted app and block legacy routes. Run `pnpm test:contract --target=node`. The [v1 migration tool](apps/web/MIGRATE_V1.md), included in the Node download, copies selected legacy guides into private v2 drafts, masks images in a local browser and preserves later destination edits on reruns. It has local fixture smoke coverage; full target parity remains open and legacy mode stays private.
 
 ## Legacy v1 reference
 

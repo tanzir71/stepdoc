@@ -175,6 +175,9 @@ try {
     node['Dockerfile'] &&
       node['DEPLOY.md'] &&
       node['apps/web/src/storage-v2/handler.ts'] &&
+      node['apps/web/MIGRATE_V1.md'] &&
+      node['apps/web/scripts/migrate-v1.ts'] &&
+      node['apps/web/scripts/migrate-v1/browser.ts'] &&
       node['apps/app/dist/index.html'],
   )
   assert(

@@ -19,8 +19,8 @@
     {
       "target": "node-postgres",
       "file": "stepdoc-node.zip",
-      "bytes": 1377273,
-      "sha256": "2d1b83127d4502b8d96f65da1ffc8547bdc04b9dd07917bfd9bb33e95c9793a8",
+      "bytes": 1390746,
+      "sha256": "09eb3d7d9d82dca0167c7ef31699e92f246a43e4e415fb70279544b365b747da",
       "setup": "Node source/build package + compiled SPA; install/build on target or use included Dockerfile; configure private Postgres/Storage."
     },
     {

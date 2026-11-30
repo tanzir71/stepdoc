@@ -1,6 +1,7 @@
+import { writeArtifact as writeFile } from './release/archive.mjs'
 import { execFileSync } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { buildPhp } from '../servers/php/scripts/build.mjs'

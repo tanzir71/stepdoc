@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runtimeSource, workspace } from './runtime-source.mjs'
+import { writeArtifact as writeFile } from '../../../scripts/release/archive.mjs'
 
 const require = createRequire(
   new URL('../../../packages/core/package.json', import.meta.url),
@@ -106,20 +107,14 @@ export async function packageExtensions({ check = false } = {}) {
   }
   const json = JSON.stringify(metadata, null, 2) + '\n'
   if (check) {
-    if (
-      (await readFile(join(destination, 'extensions.json'), 'utf8')) !==
-      json
-    )
+    if ((await readFile(join(destination, 'extensions.json'), 'utf8')) !== json)
       throw new Error('Stale extension distribution metadata')
   } else await writeFile(join(destination, 'extensions.json'), json)
   return metadata
 }
 export async function verifyDistribution() {
   const metadata = JSON.parse(
-    await readFile(
-      join(workspace, 'site/downloads/extensions.json'),
-      'utf8',
-    ),
+    await readFile(join(workspace, 'site/downloads/extensions.json'), 'utf8'),
   )
   if (
     metadata.format !== 'stepdoc/extension-distribution@1' ||
@@ -130,9 +125,7 @@ export async function verifyDistribution() {
     const item = metadata.browsers[browser]
     if (!item || item.file !== `stepdoc-${browser}.zip`)
       throw new Error('Missing browser download')
-    const bytes = await readFile(
-      join(workspace, 'site/downloads', item.file),
-    )
+    const bytes = await readFile(join(workspace, 'site/downloads', item.file))
     if (
       bytes.length !== item.bytes ||
       createHash('sha256').update(bytes).digest('hex') !== item.sha256

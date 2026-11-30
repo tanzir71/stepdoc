@@ -1,6 +1,7 @@
+import { writeArtifact as writeFile } from './archive.mjs'
 import { spawn } from 'node:child_process'
 import { createRequire } from 'node:module'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { runtimeSource } from '../../apps/extension/scripts/runtime-source.mjs'

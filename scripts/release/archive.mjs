@@ -1,6 +1,13 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  readFile,
+  readdir,
+  writeFile,
+  rename,
+  unlink,
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -10,6 +17,17 @@ const { zipSync, unzipSync } = require('fflate')
 export const hash = (bytes) => createHash('sha256').update(bytes).digest('hex')
 export const encode = (value) => Buffer.from(value, 'utf8')
 export const json = (value) => JSON.stringify(value, null, 2) + '\n'
+/** Replace complete artifacts instead of truncating a watched existing file. */
+export async function writeArtifact(path, bytes) {
+  const target = path instanceof URL ? fileURLToPath(path) : path
+  const temporary = `${target}.tmp-${process.pid}-${randomUUID()}`
+  try {
+    await writeFile(temporary, bytes, { flag: 'wx' })
+    await rename(temporary, target)
+  } finally {
+    await unlink(temporary).catch(() => {})
+  }
+}
 export function validPath(path) {
   return (
     typeof path === 'string' &&

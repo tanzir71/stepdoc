@@ -49,6 +49,7 @@ import {
 } from '@stepdoc/core/ai'
 import type { AiSuggestions } from '@stepdoc/schema/ai'
 import { hostedConfig } from '../hosted-config'
+import { collectionName } from './recovery'
 
 function Row({
   step,
@@ -228,6 +229,21 @@ function EditorLoaded({
   )
   const addDialog = useRef<HTMLDialogElement>(null)
   const detailsDialog = useRef<HTMLDialogElement>(null)
+  const restoreDialog = useRef<HTMLDialogElement>(null)
+  const [restoring, setRestoring] = useState(false)
+  const [collectionDraft, setCollectionDraft] = useState('')
+  const restoreParam = new URLSearchParams(search).get('restore')
+  const restoreVersion =
+    restoreParam &&
+    /^\d+$/.test(restoreParam) &&
+    Number.isSafeInteger(Number(restoreParam)) &&
+    Number(restoreParam) > 0
+      ? Number(restoreParam)
+      : null
+  useEffect(() => {
+    if (restoreVersion !== null) restoreDialog.current?.showModal()
+    else restoreDialog.current?.close()
+  }, [restoreVersion])
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const conflictDialog = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
@@ -513,7 +529,12 @@ function EditorLoaded({
           <button
             type="button"
             data-sd="editor-guide-details"
-            onClick={() => detailsDialog.current?.showModal()}
+            onClick={() => {
+              setCollectionDraft(
+                guide.collectionId ? humanize(guide.collectionId) : '',
+              )
+              detailsDialog.current?.showModal()
+            }}
           >
             {guide.title}
           </button>
@@ -1027,8 +1048,9 @@ function EditorLoaded({
                     <>
                       <h2>Version history</h2>
                       <p className="field-help">
-                        Every saved change creates a version on this device.
-                        Inspect or download any saved version.
+                        Every saved change creates a version. Restore earlier
+                        content while keeping current images and redactions, or
+                        download a saved version.
                       </p>
                       {historyBusy ? (
                         <p role="status">Loading history…</p>
@@ -1071,6 +1093,24 @@ function EditorLoaded({
                                 }}
                               >
                                 Download JSON
+                              </Button>
+                              <Button
+                                kind="secondary"
+                                size="s"
+                                data-sd="history-restore"
+                                aria-label={`Restore version ${version.version}`}
+                                disabled={
+                                  version.version === guide.version ||
+                                  restoring ||
+                                  imageBusy ||
+                                  state.saving ||
+                                  state.error === 'conflict'
+                                }
+                                onClick={() =>
+                                  route({ restore: String(version.version) })
+                                }
+                              >
+                                Restore
                               </Button>
                             </li>
                           ))}
@@ -1201,36 +1241,113 @@ function EditorLoaded({
         className="app-dialog"
         aria-labelledby="guide-details-heading"
       >
-        <h2 id="guide-details-heading">Guide details</h2>
-        <TextField
-          label="Guide title"
-          hook="editor-guide-title"
-          required
-          maxLength={200}
-          value={guide.title}
-          onChange={(value) =>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault()
             controller.edit((doc) => {
-              doc.title = value
+              doc.collectionId = collectionName(collectionDraft)
             })
-          }
-        />
-        <TextField
-          label="Guide description"
-          hook="editor-guide-description"
-          multiline
-          value={guide.description}
-          onChange={(value) =>
-            controller.edit((doc) => {
-              doc.description = value
-            })
-          }
-        />
+            detailsDialog.current?.close()
+          }}
+        >
+          <h2 id="guide-details-heading">Guide details</h2>
+          <TextField
+            label="Guide title"
+            hook="editor-guide-title"
+            required
+            maxLength={200}
+            value={guide.title}
+            onChange={(value) =>
+              controller.edit((doc) => {
+                doc.title = value
+              })
+            }
+          />
+          <TextField
+            label="Guide description"
+            hook="editor-guide-description"
+            multiline
+            value={guide.description}
+            onChange={(value) =>
+              controller.edit((doc) => {
+                doc.description = value
+              })
+            }
+          />
+          <Input
+            label="Collection"
+            data-sd="editor-guide-collection"
+            maxLength={80}
+            value={collectionDraft}
+            placeholder="e.g. Onboarding"
+            onChange={(event) => setCollectionDraft(event.target.value)}
+          />
+          <p className="field-help">
+            Enter a new or existing collection name. Leave blank to remove this
+            guide from its collection. Choose Done to apply.
+          </p>
+          <div className="dialog-actions">
+            <Button type="submit" data-sd="editor-guide-details-close">
+              Done
+            </Button>
+          </div>
+        </form>
+      </dialog>
+      <dialog
+        ref={restoreDialog}
+        className="app-dialog"
+        aria-labelledby="restore-version-heading"
+        onCancel={(event) => {
+          if (restoring) event.preventDefault()
+        }}
+        onClose={() => {
+          if (restoreVersion !== null) route({ restore: null })
+        }}
+      >
+        <h2 id="restore-version-heading">Restore version {restoreVersion}?</h2>
+        <p>
+          Restore its text, guide details and step order. Current screenshots,
+          annotations and redactions stay in place. Deleted steps return without
+          screenshots.
+        </p>
+        <p>
+          The result is a private draft. The current version stays in history.
+        </p>
         <div className="dialog-actions">
           <Button
-            data-sd="editor-guide-details-close"
-            onClick={() => detailsDialog.current?.close()}
+            kind="secondary"
+            data-sd="history-restore-cancel"
+            disabled={restoring}
+            onClick={() => restoreDialog.current?.close()}
           >
-            Done
+            Cancel
+          </Button>
+          <Button
+            data-sd="history-restore-confirm"
+            disabled={restoring || restoreVersion === null || imageBusy}
+            onClick={async () => {
+              if (restoring || restoreVersion === null) return
+              setRestoring(true)
+              try {
+                const result = await controller.restoreVersion(restoreVersion)
+                if (result === 'restored') {
+                  changed()
+                  announce(
+                    `Version ${restoreVersion} restored as a private draft. Current images and redactions were kept.`,
+                  )
+                  route({ restore: null, step: '1' })
+                } else
+                  announce(
+                    result === 'changed'
+                      ? 'The guide changed while loading that version. Your edits were kept; try again after saving.'
+                      : 'The restore could not be saved. Your working copy is retained; check the save status and try again.',
+                  )
+              } finally {
+                setRestoring(false)
+              }
+            }}
+          >
+            {restoring ? 'Restoring…' : 'Restore version'}
           </Button>
         </div>
       </dialog>

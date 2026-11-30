@@ -3,6 +3,7 @@ import { StorageError, type StorageAdapter } from '@stepdoc/storage'
 import { validDraft } from './model'
 import { visualKey } from './model'
 import { mergeGuides } from './merge'
+import { recoverVersion } from './recovery'
 
 export type SaveFailure = 'conflict' | 'storage' | 'image'
 export interface EditorState {
@@ -209,6 +210,41 @@ export class EditorController {
       dirty: false,
       error: null,
     })
+  }
+  async restoreVersion(
+    version: number,
+  ): Promise<'restored' | 'changed' | 'failed'> {
+    if (
+      !Number.isSafeInteger(version) ||
+      version < 1 ||
+      !this.adapter.capabilities.versions ||
+      this.adapter.capabilities.readOnly
+    )
+      return 'failed'
+    if (!(await this.flush())) return 'failed'
+    const revision = this.state.revision
+    const baseVersion = this.saved.version
+    let snapshot: Guide
+    try {
+      snapshot = await this.adapter.getVersion(this.saved.id, version)
+    } catch {
+      return 'failed'
+    }
+    if (
+      this.discarding ||
+      this.state.dirty ||
+      this.state.saving ||
+      this.state.revision !== revision ||
+      this.saved.version !== baseVersion
+    )
+      return 'changed'
+    try {
+      const next = recoverVersion(snapshot, this.saved)
+      this.edit((draft) => Object.assign(draft, next))
+    } catch {
+      return 'failed'
+    }
+    return (await this.flush()) ? 'restored' : 'failed'
   }
   async discard() {
     this.discarding = true

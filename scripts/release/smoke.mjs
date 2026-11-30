@@ -1,5 +1,6 @@
+import { writeArtifact as writeFile } from './archive.mjs'
 import { spawn } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { checkRelease } from './package.mjs'
 import { json, workspace } from './archive.mjs'

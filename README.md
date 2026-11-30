@@ -37,7 +37,13 @@ Use the compiled extension: [Chrome ZIP](site/downloads/stepdoc-chrome.zip), [Ed
 
 The v2 extension includes the full local library and editor, capture, redaction and portable image bundles using IndexedDB/OPFS. Export **PDF** through native **Print / Save as PDF**, self-contained **HTML** with embedded fonts/images, Markdown, DOCX, `.stepdoc`, guide.json, Playwright and SKILL.md. These exports work on-device without a backend, including offline. [Version and SHA-256 metadata](site/downloads/extensions.json) accompanies each compiled ZIP.
 
-The **0.2.3 compiled extension** adds [downloadable documentation sites](docs/v2/OFFLINE_SITES.md). In **Export & publish → Documentation site ZIP**, choose one guide, its collection or the library. Extract the ZIP and open `index.html`: human/text/code views, search, local images/fonts and agent files work offline. Open redactions block the download. An optional final public URL adds canonical links and a sitemap.
+The **0.2.4 compiled extension** includes [downloadable documentation sites](docs/v2/OFFLINE_SITES.md). In **Export & publish → Documentation site ZIP**, choose one guide, its collection or the library. Extract the ZIP and open `index.html`: human/text/code views, search, local images/fonts and agent files work offline. Open redactions block the download. An optional final public URL adds canonical links and a sitemap.
+
+The 0.2.4 single-user release adds **basic collections** and **content version restore**. In a guide's title/details dialog, enter a collection name and choose Done; the guide appears in that collection. Clear the name to remove it. Collections are lightweight guide groups; empty groups disappear automatically.
+
+In **Inspector → History → Restore**, recover an older guide's text/details and step order as a new private draft. Current screenshots, annotations and redactions are retained; deleted steps return without screenshots. Existing history remains available, including JSON downloads. This works through the same storage API in the extension, browser app and hosted clients.
+
+The owner capped final work at three hours: these essentials, focused smoke checks and refreshed downloads define this release. Team administration/comments/branding, full server API/maintenance parity, GitHub publishing and MCP/WebMCP/replay remain deferred backlog rather than launch requirements. See [release scope and evidence](docs/v2/RELEASE.md).
 
 When updating an unpacked extension, reload it in the browser's extension manager and refresh the pages you want to capture.
 
@@ -51,7 +57,7 @@ Back up a workspace from **Settings → Storage & deploy → Export everything (
 
 Contributors can run `pnpm install --frozen-lockfile` and `pnpm build:extension` to compile all three browser packages. ZIPs are written to `dist/` and `site/downloads/`. The browser SPA also runs with `pnpm dev` at <http://127.0.0.1:3200>; see [apps/app/README.md](apps/app/README.md). Remaining v2 parity work is tracked in the handoff and progress log.
 
-For the complete client kit, run `pnpm release:build`, `pnpm release:smoke`, then
+For the complete client kit, run `pnpm release:build`, `node scripts/release/smoke-essentials.mjs`, then
 `pnpm release:check`. The build starts with a pending smoke receipt; only the
 actual successful smoke run marks it passed. No deployment or GitHub release
 is created by these commands.

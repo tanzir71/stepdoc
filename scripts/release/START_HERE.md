@@ -54,3 +54,7 @@ Get-FileHash -LiteralPath .\stepdoc-offline.zip -Algorithm SHA256
 ```
 
 This delivery uses **local smoke tests only**, per the owner. The adjacent `smoke-results.json` records the exact kit checksum and checks actually run. It is not a full product, browser, accessibility, security or production-host certification. See [release scope and known limits](docs/RELEASE.md). Broader acceptance testing belongs to the owner; no live AI call, billed-account access, store submission or deployment is part of this package.
+
+## Guide organization and recovery (0.2.4)
+
+Click a guide's title to open Guide details. Enter a collection name and choose Done to group it; leave the name blank to remove it from the group. In Inspector → History, choose Restore to recover older text/details and step order as a private draft. Current screenshots and redactions are retained; deleted steps return without screenshots. The previous current version remains in history. Workspace backups contain current guides, not their entire saved history.

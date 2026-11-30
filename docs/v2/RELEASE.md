@@ -1,4 +1,4 @@
-# StepDoc 0.2.3 — offline release handoff
+# StepDoc 0.2.4 — offline release handoff
 
 Day 7 packages the approved seven-day delivery. This is the offline extension/browser-client release, qualified with local smoke tests only. The complete v2 handoff and milestone acceptance checklists remain in progress.
 
@@ -14,11 +14,21 @@ The client release includes capture/review/local save, an editor and library, re
 
 Days 1–4 delivered Cloudflare and Node storage, sign-in, pairing and capture ingestion; existing PHP foundations remain available. Day 5 added owner-configured, reviewed AI cleanup with encrypted private provider settings and local mock coverage. Day 6 added downloadable human/agent documentation sites. These backends remain source-based optional targets with their existing setup instructions, not provisioned services or turnkey server binaries in this client kit.
 
+## Prioritized single-user release
+
+Owner direction, 30 Nov 2026: finish the highest-value essentials within three hours combined. Deliver basic collection assignment/removal and content version recovery, then refresh every deployment archive. All existing offline capture/edit/redaction/export/backup features remain part of the delivery. Other full-handoff features are deferred; this is not a claim that every v2 milestone is complete.
+
+- Set a guide's collection in Guide details. Names are normalized for consistent grouping; clearing membership removes an empty group from the derived collection list. Standalone empty collections, bulk rename/reordering and collection access controls are outside this release.
+- History Restore recovers text/details and step order through the ordinary optimistic save. Current images, annotations/crop/click and redactions stay with their existing steps; recovered deleted steps have no screenshots. Restore creates a private draft, resets replay verification and preserves saved history. It can be undone. In-flight local edits and concurrent server saves are guarded.
+- No data schema, storage endpoint or server image-processing path changes. Existing users need no data migration for these client features.
+
 ## Smoke qualification
 
 `pnpm release:build` freshly compiles the SPA and all three extensions, validates extension provenance and rejects source changes while packaging. No private runtime directory/configuration is collected. ZIP entries and source inputs are bounded to the compiled client and explicit release documents. The release has separate normalized runtime and packaging source fingerprints, so changes to either invalidate its integrity check.
 
 `pnpm release:check` reproduces the expected client kit from the current compiled outputs and compares its bytes, checksums and metadata. It is an integrity check, not a test-pass claim. `pnpm release:smoke` checks that kit, runs the delivered-Chrome capture/save smoke, existing backend-free document/site/PDF/backup smoke, and the packaged browser-app startup/deep-link/site-export smoke. It writes an explicit pending/running/passed/failed receipt for the exact kit checksum; failed steps do not become a qualified release.
+
+For 0.2.4, run `node scripts/release/smoke-essentials.mjs` after the release build. It records `scope: essential-features-only` against the exact kit: integrity, a delivered-Chrome capture/Start-retry check, recovery/grouping/history-JSON flows on the compiled extension and compiled browser app, then integrity again. Broad export/PDF, backend and browser matrices are explicitly skipped under the owner's testing preference. The existing `pnpm release:smoke` remains available for the larger Day 7 smoke scope; it is not required for this prioritized release.
 
 These commands use local fixtures and actual extracted client archives. No whole `pnpm verify`, broad capture/a11y matrix, live provider call or account access is part of Day 7. Historical backend checks remain recorded in PROGRESS_V2.md; they are not relabelled as new Day 7 results. Firefox is compiled and its archive is inspected; Chrome supplies the native loaded-extension smoke. Owner testing covers the broader browser/device/provider combinations.
 
@@ -29,7 +39,7 @@ These commands use local fixtures and actual extracted client archives. No whole
 - Browser/profile/extension-origin storage is private and local. Backup before clearing data, changing origins/folders or uninstalling. Credentials, trash and history are not in a workspace backup. Documentation sites are read-only copies.
 - Documentation-site download limits: 100 guides, 1,002 entries, 8 MiB source metadata and 256 MiB archive data. Open redactions and unapplied policy masks block it. Canonical links/sitemap need an explicit final public directory URL.
 - Optional AI needs a configured backend and provider; off by default, text-only, explicit request and reviewed selection. No agent access to the owner's billed accounts is authorized.
-- Node v1 migration, remaining server API/operational parity, collaboration/member-management screens, full published public-link handling, automatic GitHub publication, MCP/WebMCP and the replay CLI remain open. Backend data cleanup/retention and large-capture transport observations remain in the progress backlog.
+- The optional Node v1 copy tool is delivered; remaining server API/operational parity, collaboration/member-management screens, full published public-link handling, automatic GitHub publication, MCP/WebMCP and the replay CLI remain open. Backend data cleanup/retention and large-capture transport observations remain in the progress backlog.
 - No GitHub Actions, PR, GitHub release, deployment, repository-settings change or new milestone-completion tag is created by this delivery.
 
 ## Rebuild
@@ -38,7 +48,7 @@ From a source checkout with the pinned pnpm and dependencies installed:
 
 ```text
 pnpm release:build
-pnpm release:smoke
+node scripts/release/smoke-essentials.mjs
 pnpm release:check
 ```
 

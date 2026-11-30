@@ -437,6 +437,33 @@ export async function saveBundle(
     processor?.close()
   }
 }
+/** Make an independent private copy through the same client-redacted bundle path. */
+export async function duplicateGuide(
+  adapter: StorageAdapter,
+  guide: Guide,
+  signal?: AbortSignal,
+): Promise<Guide> {
+  const exported = await prepareDownload(adapter, guide, ['bundle'], signal)
+  if (!exported.file) throw new Error('export_failed')
+  const bundle = await parseBundle(
+    new Blob([new Uint8Array(exported.file.bytes)], {
+      type: exported.file.mime,
+    }),
+    signal,
+  )
+  const now = new Date().toISOString()
+  bundle.guide = {
+    ...bundle.guide,
+    title: `${guide.title.slice(0, 193)} (copy)`,
+    status: 'draft',
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    publish: { isPublic: false, targets: [] },
+    verification: { status: 'never-run' },
+  }
+  return saveBundle(adapter, bundle, true, signal)
+}
 export function download(file: DownloadFile) {
   const url = URL.createObjectURL(
     new Blob([new Uint8Array(file.bytes)], { type: file.mime }),

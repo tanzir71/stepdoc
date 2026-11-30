@@ -232,6 +232,10 @@ function EditorLoaded({
   const restoreDialog = useRef<HTMLDialogElement>(null)
   const [restoring, setRestoring] = useState(false)
   const [collectionDraft, setCollectionDraft] = useState('')
+  const [copying, setCopying] = useState(false)
+  const [copyError, setCopyError] = useState<string | null>(null)
+  const copyJob = useRef<AbortController | null>(null)
+  useEffect(() => () => copyJob.current?.abort(), [])
   const restoreParam = new URLSearchParams(search).get('restore')
   const restoreVersion =
     restoreParam &&
@@ -1240,10 +1244,19 @@ function EditorLoaded({
         ref={detailsDialog}
         className="app-dialog"
         aria-labelledby="guide-details-heading"
+        onCancel={() => {
+          copyJob.current?.abort()
+          if (copying)
+            announce(
+              'Guide copy cancelled. Check the library for any completed copy. The original was kept.',
+            )
+        }}
+        onClose={() => setCopyError(null)}
       >
         <form
           onSubmit={(event) => {
             event.preventDefault()
+            if (copyJob.current) return
             controller.edit((doc) => {
               doc.collectionId = collectionName(collectionDraft)
             })
@@ -1257,6 +1270,7 @@ function EditorLoaded({
             required
             maxLength={200}
             value={guide.title}
+            disabled={copying}
             onChange={(value) =>
               controller.edit((doc) => {
                 doc.title = value
@@ -1268,6 +1282,7 @@ function EditorLoaded({
             hook="editor-guide-description"
             multiline
             value={guide.description}
+            disabled={copying}
             onChange={(value) =>
               controller.edit((doc) => {
                 doc.description = value
@@ -1278,6 +1293,7 @@ function EditorLoaded({
             label="Collection"
             data-sd="editor-guide-collection"
             maxLength={80}
+            disabled={copying}
             value={collectionDraft}
             placeholder="e.g. Onboarding"
             onChange={(event) => setCollectionDraft(event.target.value)}
@@ -1286,8 +1302,107 @@ function EditorLoaded({
             Enter a new or existing collection name. Leave blank to remove this
             guide from its collection. Choose Done to apply.
           </p>
+          <p className="field-help">
+            Duplicate creates a private draft with independent image files.
+          </p>
+          <p className="field-help">
+            Archive keeps the guide and its history. Find it under Archived in
+            the library; archived guides are skipped in collection and library
+            site exports. Restore an archived guide as a private draft.
+          </p>
+          {copyError ? <p role="alert">{copyError}</p> : null}
+          {copying ? <p role="status">Preparing a protected copy…</p> : null}
           <div className="dialog-actions">
-            <Button type="submit" data-sd="editor-guide-details-close">
+            {copying ? (
+              <Button
+                kind="ghost"
+                data-sd="editor-duplicate-cancel"
+                onClick={() => {
+                  copyJob.current?.abort()
+                  detailsDialog.current?.close()
+                  announce(
+                    'Guide copy cancelled. Check the library for any completed copy. The original was kept.',
+                  )
+                }}
+              >
+                Cancel copy
+              </Button>
+            ) : null}
+            <Button
+              kind="ghost"
+              data-sd="editor-archive"
+              disabled={copying || imageBusy || state.saving || !!state.error}
+              onClick={() => {
+                const archived = guide.status !== 'archived'
+                controller.edit((doc) => {
+                  doc.collectionId = collectionName(collectionDraft)
+                  doc.status = archived ? 'archived' : 'draft'
+                  doc.publish = { isPublic: false, targets: [] }
+                })
+                detailsDialog.current?.close()
+                void controller.flush().then((ok) => {
+                  if (!ok) return
+                  changed()
+                  announce(
+                    archived
+                      ? 'Guide archived. Its content and history were kept.'
+                      : 'Guide restored as a private draft.',
+                  )
+                })
+              }}
+            >
+              {guide.status === 'archived' ? 'Restore draft' : 'Archive guide'}
+            </Button>
+            <Button
+              kind="secondary"
+              data-sd="editor-duplicate"
+              disabled={copying || imageBusy || !!state.error}
+              onClick={() => {
+                if (copyJob.current) return
+                const job = new AbortController()
+                copyJob.current = job
+                setCopying(true)
+                setCopyError(null)
+                controller.edit((doc) => {
+                  doc.collectionId = collectionName(collectionDraft)
+                })
+                void (async () => {
+                  if (!(await controller.flush()))
+                    throw new Error('save_failed')
+                  const { duplicateGuide } = await import('../exports/client')
+                  const copy = await duplicateGuide(
+                    await getStorage(),
+                    controller.snapshot().guide,
+                    job.signal,
+                  )
+                  if (job.signal.aborted) return
+                  changed()
+                  detailsDialog.current?.close()
+                  announce('Private guide copy created. The original was kept.')
+                  navigate(`/g/${copy.id}/edit?step=1`)
+                })()
+                  .catch(() => {
+                    if (job.signal.aborted) return
+                    setCopyError(
+                      'The copy could not finish. Check your library before retrying. The original guide is still here.',
+                    )
+                    announce(
+                      'Guide copy could not finish. Check the library before retrying.',
+                    )
+                  })
+                  .finally(() => {
+                    if (copyJob.current === job) copyJob.current = null
+                    setCopying(false)
+                  })
+              }}
+            >
+              Duplicate guide
+            </Button>
+            <Button
+              type="submit"
+              data-sd="editor-guide-details-close"
+              disabled={copying}
+            >
               Done
             </Button>
           </div>

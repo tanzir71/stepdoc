@@ -233,6 +233,8 @@ Port v1 editor behaviour into `apps/app` and restyle to Figma. Notable v2 additi
 | `locator-strategy`, `locator-value`, `locator-name`, `locator-exact`, `locator-save`, `locator-delete`, `locator-cancel`, `variable-name`, `variable-kind`, `variable-save`, `variable-cancel` | Locator and variable dialogs; no fill/upload value input |
 | `redaction-add`, `redaction-select`, `redaction-apply`, `history-download`, `cleanup-select`, `cleanup-apply`, `cleanup-cancel` | Local redaction, version download and rule-based title review |
 | `editor-guide-collection` | Guide details: assign/create a named group through guide.collectionId; blank removes membership |
+| `collection-manage`, `collection-manage-current`, `collection-name`, `collection-cancel`, `collection-ungroup`, `collection-rename` | Collection management dialog; URL manage-collection=<id>; rename/combine or ungroup with per-guide optimistic saves and partial progress |
+| `editor-duplicate`, `editor-duplicate-cancel`, `editor-archive` | Guide details: independent private draft with client-redacted image copies, cancellable with Esc/button; reversible archive/restore draft |
 | `history-restore`, `history-restore-cancel`, `history-restore-confirm` | W03 history content recovery; URL restore=<version>, optimistic save as private draft, retain current protected images/redactions |
 | `editor-conflict-merge`, `editor-conflict-copy`, `editor-conflict-reload`, `editor-conflict-close`, `editor-conflict-download`, `editor-leave-save`, `editor-leave-discard`, `editor-leave-stay` | Optimistic-write and unsaved-navigation recovery dialogs |
 | `export-open` / `publish-confirm` | W03 topbar / W05 footer |

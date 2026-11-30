@@ -20,6 +20,7 @@ import {
 } from './model'
 import { navigate } from './navigation'
 import { ImportControl } from './dialogs'
+import { CollectionDialog } from './CollectionDialog'
 
 export type LibraryState = ReturnType<typeof useLibrary>
 function GuideCard({ guide }: { guide: GuideSummary }) {
@@ -193,6 +194,21 @@ export function Library({
           }
         />
         <ImportControl />
+        {route.query.collection ? (
+          <Button
+            kind="secondary"
+            data-sd="collection-manage-current"
+            onClick={() =>
+              navigate(
+                libraryUrl(search, {
+                  'manage-collection': route.query.collection!,
+                }),
+              )
+            }
+          >
+            Manage collection
+          </Button>
+        ) : null}
         <Button
           data-sd="library-create"
           className="new-guide-button"
@@ -306,12 +322,25 @@ export function Library({
                         guides
                       </span>
                     </a>
+                    <Button
+                      kind="secondary"
+                      size="s"
+                      data-sd="collection-manage"
+                      aria-label={`Manage ${humanize(id)}`}
+                      onClick={() =>
+                        navigate(
+                          libraryUrl(search, { 'manage-collection': id }),
+                        )
+                      }
+                    >
+                      Manage
+                    </Button>
                   </li>
                 ))}
               </ul>
             ) : (
               <StatePanel title="No collections yet">
-                Imported guides with a collection appear here.
+                Set a collection in a guide’s details to group it here.
               </StatePanel>
             )
           ) : sorted.length ? (
@@ -375,6 +404,10 @@ export function Library({
           )}
         </section>
       </main>
+      <CollectionDialog
+        source={new URLSearchParams(search).get('manage-collection')}
+        search={search}
+      />
     </>
   )
 }

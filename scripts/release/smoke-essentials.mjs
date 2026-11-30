@@ -130,6 +130,55 @@ async function workflow(page, url) {
   await page.keyboard.press('Control+s')
   await expect.poll(version).toBeGreaterThan(beforeRemove)
   await expect(hook('editor-collection')).toHaveText('Library')
+  await hook('editor-guide-details').click()
+  await hook('editor-duplicate').click()
+  await expect(hook('editor-guide-details')).toHaveText(
+    'Essential workflow (copy)',
+  )
+  await expect(hook('step-title')).toHaveValue('Original instruction')
+  await hook('editor-guide-details').click()
+  await hook('editor-guide-collection').fill('Release checks')
+  await hook('editor-guide-details-close').click()
+  await page.keyboard.press('Control+s')
+  await expect(hook('editor-collection')).toHaveText('Release checks')
+  await hook('editor-collection').click()
+  await hook('collection-manage-current').click()
+  await hook('collection-name').fill('Release copies')
+  await hook('collection-rename').click()
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Release copies' }),
+  ).toBeVisible()
+  await hook('library-create').click()
+  await hook('guide-create-title').fill('Inherited member')
+  await hook('guide-create-instruction').fill('Keep this member')
+  await hook('guide-create-submit').click()
+  await hook('guide-edit').click()
+  await expect(hook('editor-collection')).toHaveText('Release copies')
+  await hook('editor-guide-details').click()
+  await hook('editor-archive').click()
+  await expect(hook('editor-save-status')).toContainText('Saved ·')
+  await hook('editor-guide-details').click()
+  await expect(hook('editor-archive')).toHaveText('Restore draft')
+  await hook('editor-archive').click()
+  await expect(hook('editor-save-status')).toContainText('Saved ·')
+  await hook('editor-collection').click()
+  await hook('collection-manage-current').click()
+  await hook('collection-ungroup').click()
+  await expect(hook('collection-manage-current')).toHaveCount(0)
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Essential workflow',
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('heading', {
+      level: 2,
+      name: 'Essential workflow (copy)',
+      exact: true,
+    }),
+  ).toBeVisible()
 }
 let context, serving
 try {
@@ -179,13 +228,13 @@ try {
   const worker = await extensionWorker(context),
     workerUrl = new URL(worker.url())
   const page = await context.newPage()
-  await step('compiled-extension-recovery-groups-history-json', () =>
+  await step('compiled-extension-recovery-organization-copy-history-json', () =>
     workflow(page, `${workerUrl.protocol}//${workerUrl.host}/app.html`),
   )
   const server = await import(pathToFileURL(join(browser, 'serve.mjs')).href)
   serving = await server.serveBrowser({ port: 0 })
   const browserPage = await context.newPage()
-  await step('compiled-browser-recovery-groups-history-json', () =>
+  await step('compiled-browser-recovery-organization-copy-history-json', () =>
     workflow(browserPage, serving.origin),
   )
   await step('distribution-integrity-after-smoke', checkRelease)

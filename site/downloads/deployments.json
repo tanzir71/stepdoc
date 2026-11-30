@@ -1,26 +1,26 @@
 {
   "format": "stepdoc/deployments@1",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "artifacts": [
     {
       "target": "php-sqlite",
       "file": "stepdoc-php.zip",
-      "bytes": 2024578,
-      "sha256": "961af0b6f7da8d49781c63785d8bb14135716906eeed60adb9155ed3613db6ea",
+      "bytes": 2026676,
+      "sha256": "1a92ce5ef11d0fbb8df592e8f25ad5a3fd625ba6df5445927e59c7288715ad31",
       "setup": "Upload the compiled package; generate the private setup key/hash locally; PHP 8.1+, PDO SQLite and HTTPS."
     },
     {
       "target": "cloudflare",
       "file": "stepdoc-cloudflare.zip",
-      "bytes": 1023625,
-      "sha256": "67e68b0bdef7bcebf7360f42f3a1f9337c403e7f8e46b32b88f53b05ef7fd7e5",
+      "bytes": 1025731,
+      "sha256": "146e35178ee14f0598d4f91f63abc8c7663d7b76c9ba33fac553559d2d7aca43",
       "setup": "Compiled Worker + app; install Wrangler and configure/provision your own D1/R2 and private key."
     },
     {
       "target": "node-postgres",
       "file": "stepdoc-node.zip",
-      "bytes": 1394541,
-      "sha256": "2f75046a39d09015fec13343f059eda5a30a7f5fa700ce831278a5055155b032",
+      "bytes": 1401231,
+      "sha256": "f2ff43a23318f568a2f5a9b66e757408fa8fc714134d8e7e96f6629b7154ff11",
       "setup": "Node source/build package + compiled SPA; install/build on target or use included Dockerfile; configure private Postgres/Storage."
     },
     {
@@ -33,15 +33,15 @@
     {
       "target": "browser-extension",
       "file": "stepdoc-offline.zip",
-      "bytes": 4411267,
-      "sha256": "c94806a5e7272f4d2f205825b33dd18300227daae8373781583936ca335cc560",
+      "bytes": 4421447,
+      "sha256": "740750bd0af9ebb09e2e7d659e78bfa2b2d9a6071b60cc702d5d5c564802f50d",
       "setup": "Compiled Chrome/Edge/Firefox kit; no backend/build tools."
     },
     {
       "target": "browser-app",
       "file": "stepdoc-browser.zip",
-      "bytes": 603103,
-      "sha256": "35aa96dfaed31e492355f891f4509d0ac372a87ef3766450a7594b0f8a2c33df",
+      "bytes": 605807,
+      "sha256": "5ab499bff46d57ea7f04e22501459a526974b6f98c50ab7c98af5029d2d0ec7e",
       "setup": "Compiled SPA; local/static web server."
     }
   ]

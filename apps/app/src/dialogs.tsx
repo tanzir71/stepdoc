@@ -44,9 +44,13 @@ export function CreateDialog({
           if (busy) return
           setBusy(true)
           setError(null)
+          const collectionId = routeLocation().searchParams.get('collection')
           void getStorage()
             .then((adapter) =>
-              adapter.createGuide(manualGuide(title, instruction)),
+              adapter.createGuide({
+                ...manualGuide(title, instruction),
+                collectionId,
+              }),
             )
             .then((guide) => {
               changed()

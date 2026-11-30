@@ -143,3 +143,8 @@ Evidence: `test-results/shadow-privacy-focused.log/.exit` (0); retain the preced
 `shadow-privacy-first` and `shadow-privacy-diagnostic` logs as harness failures.
 No full input-order/frame/privacy matrix ran. Runtime/ZIPs are unchanged. All four
 planned investigations now have focused results; ask before another package.
+
+
+## Three-hour release extension — 2026-11-30
+
+The owner's subsequent instruction permits extending high-value work within the original combined three-hour cap. The current focused scope adds collection rename/combine/ungroup and create-in-collection, independent private duplication, and reversible archive/restore to content recovery/basic grouping. Source smoke checks cover these changed flows and collection partial-failure/cancellation semantics. The exact compiled kit repeats only the essential recovery/organization/copy/history-JSON flows on Chrome and the optional browser app, plus the existing Start-retry smoke. Rebuild all target archives and check the actual downloadable payloads/checksums. Skip broad contracts, browser/accessibility/export matrices and speculative audits. The full v2 backlog remains deferred.

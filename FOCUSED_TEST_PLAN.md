@@ -91,3 +91,27 @@ pnpm --filter @stepdoc/extension exec node scripts/verify-review-ack-smoke.mjs
 Evidence: `test-results/review-ack-first.log/.exit` (0). No broad controls suite,
 export matrix, backend suite or repeated reproduction was run. Runtime and
 compiled ZIPs stay unchanged. Ask before the Worker multipart investigation.
+
+## Worker multipart result — 2026-11-30
+
+The owner approved this investigation only. A single native local Wrangler/
+workerd scenario sends the existing contract's prepared 9 MiB image through
+capture-scoped multipart. The test destroys a real local HTTP response at its
+header boundary after observing `201`, modeling a staged write with a lost
+reply. The client reports a transport failure, no guide/history is created, and
+the pending blob is inaccessible through the normal blob API.
+
+Retrying with the same UUID commits one private guide, one version and both
+byte-identical prepared images; staging rows are cleared. After an editor creates
+version 2, another retry performs no image read/upload, creates no extra guide or
+version, and preserves that edit. The injected socket cut is deliberate; it does
+not explain the earlier spontaneous pre-response failure. No runtime defect
+reproduced and no product fix is justified by this result.
+
+```powershell
+pnpm --filter @stepdoc/web exec tsx ../../tests/contract/worker-multipart.smoke.ts
+```
+
+Evidence: `test-results/worker-multipart-first.log/.exit` (0). Contract TypeScript
+and unchanged release integrity pass. No full contract/backend matrix or live
+Cloudflare service was used. Ask before the shadow/frame privacy investigation.

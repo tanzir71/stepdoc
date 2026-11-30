@@ -76,6 +76,8 @@ Agents drive this app through the accessibility tree. Treat these as acceptance 
 
 ## Working style
 
+- Owner testing update, 2026-11-30: follow [FOCUSED_TEST_PLAN.md](FOCUSED_TEST_PLAN.md). Begin with a rough inspection of a recorded failure and its nearest code/test, make explicit evidence-based assumptions, and test that defect/changed path only. Expand inspection or add adjacent checks only when specific evidence justifies it. Skip broad verification/regression matrices and speculative coverage; do not audit every subsystem before acting. No new implementation package is authorized by this testing-plan update.
+
 - Owner update, 2026-11-30: Days 1–7 are delivered. Day 7 adds the compiled offline-client kit/browser-app ZIPs, startup/backup/release handoff, checksums and an exact-kit smoke receipt. Day 6's site downloads and Day 5's optional AI settings/review remain; use local mocked providers only, without accessing billed AI accounts or making live AI calls. The owner requested smoke tests only and will perform broader testing later; this supersedes the full `pnpm verify` pre-commit requirement and the no-owner-testing rule unless the owner changes that preference. Commit/push directly to `main` without a PR. The seven-package plan is delivered, but the full v2 handoff remains incomplete. Ask before another implementation package; none is authorized. This approval boundary supersedes automatic continuation between packages.
 
 - Follow the loop protocol in CODEX_HANDOFF_V2.md §15: one unit of work per run, verify, record in PROGRESS_V2.md, commit, push `main` directly without a PR.

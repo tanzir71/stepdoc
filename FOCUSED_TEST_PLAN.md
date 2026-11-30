@@ -1,0 +1,48 @@
+# Focused defect testing
+
+Owner direction, 2026-11-30: use a rough initial inspection to guide assumptions.
+Test recorded failures and changed behavior; skip broader suites and speculative
+coverage. This document plans the work; it does not authorize another
+implementation package or claim that the following defects are reproduced/fixed.
+
+## Initial evidence and next checks
+
+The progress log records intermittent failures despite later passing runs. A
+quick inspection found existing reply retention, failure metadata, dropped-ACK
+recovery coverage and staged-upload checks. Their presence does not establish
+the cause of the earlier failures.
+
+| Priority | Recorded symptom                                                                                 | Smallest useful check                                                                                                         | Passing behavior                                                                                        |
+| -------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 1        | Start reply closes; private-page bootstrap times out; paired review sometimes stays hidden       | One local capture flow; hold a Start reply, then cancel/retry. Observe only handshake phase, readiness and review visibility. | No false recording state after failure; retry captures one masked step and opens retained review.       |
+| 2        | Large review reports a generic failure, including a committed change with a lost acknowledgement | One reorder/save on the existing large fixture; interrupt only its acknowledgement, reopen review and retry.                  | Committed order persists; retry adds no duplicate operation/guide and preserves images and later edits. |
+| 3        | Worker multipart capture fails before an HTTP response                                           | One staged capture against local Wrangler, including one interrupted stage/response and retry with the same identity.         | Incomplete uploads remain private; retry commits one guide with intact masked images.                   |
+| 4        | Shadow/frame input sequence stops for missing metadata/privacy masks                             | Reproduce the recorded transition around the failing step with one labelled input and its immediate action.                   | Fill precedes click, typed values are absent, pixels are masked; missing context blocks capture safely. |
+
+Starting points: `PROGRESS_V2.md` Backlog; `apps/extension/src/background.ts`;
+`apps/extension/scripts/verify-extension.mjs`, `verify-controls.mjs`,
+`verify-destination.mjs`, `verify-input-order.mjs`; and
+`tests/contract/capture.contract.test.ts`. These are references, not instructions
+to run every scenario in those files. Add a narrowly runnable case if needed;
+do not invent unsupported test-filter flags.
+
+## Working limits
+
+1. Read one retained failure and the nearest handler/test first. State the
+   working assumption in one sentence and label it as a hypothesis.
+2. Run one focused reproduction. Make a second attempt only with a specific
+   reason from that result. If the symptom does not reproduce, record that and
+   move on; do not change code merely to explain an old log.
+3. For a reproduced failure, make the smallest supported fix and rerun that
+   case. Add one adjacent check only when the change creates a concrete risk.
+4. Run affected type/build checks. Shared API changes still require matching
+   schema/OpenAPI/all-target implementations and narrow checks on each affected
+   target. Rebuild affected downloadable packages when runtime code changes.
+5. Record symptom, evidence, assumption, change and result briefly. A passing
+   run alone does not prove an intermittent failure fixed.
+
+Skip full `pnpm verify`, route-wide accessibility sweeps, full contract suites,
+browser/platform matrices, repeated release-wide export runs and unrelated
+performance audits. Use local fixtures/mocks; no live services or AI accounts.
+Keep diagnostics to bounded IDs/phases/counts/statuses, never values, credentials
+or raw pixels. Broader testing stays with the owner.

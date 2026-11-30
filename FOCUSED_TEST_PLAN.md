@@ -67,3 +67,27 @@ Evidence: `test-results/capture-start-focused.log/.exit` (0). The preceding
 attempt stopped at a harness URL-construction error (`chrome-extension:` has an
 opaque `URL.origin`); that setup issue was corrected before exercising Start.
 No broad suite ran. Ask before moving to the next defect package.
+
+## Large-review acknowledgement result — 2026-11-30
+
+The owner approved this investigation only. One scenario against the delivered
+Chrome ZIP retains 24 real masked captures exceeding 64 MiB, then reorders them
+while forcing garbage collection during the large storage write. The expected
+acknowledgement arrives within the existing 20-second budget; stored order and
+all retained image hashes are correct.
+
+Deliberately discard one successful edit reply at the controls boundary to model
+an unknown commit outcome. Reopening reveals the committed order; retrying the
+exact old request is rejected by its revision, rather than repeating the move.
+A later title edit survives another stale retry. Discarding a successful local
+save reply also preserves the saved identity; the old save request is rejected
+after reopening. This injected loss does not establish the cause of the earlier
+spontaneous channel failures. No unsafe behavior or runtime fix was reproduced.
+
+```powershell
+pnpm --filter @stepdoc/extension exec node scripts/verify-review-ack-smoke.mjs
+```
+
+Evidence: `test-results/review-ack-first.log/.exit` (0). No broad controls suite,
+export matrix, backend suite or repeated reproduction was run. Runtime and
+compiled ZIPs stay unchanged. Ask before the Worker multipart investigation.

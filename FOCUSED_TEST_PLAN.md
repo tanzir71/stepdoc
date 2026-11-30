@@ -115,3 +115,31 @@ pnpm --filter @stepdoc/web exec tsx ../../tests/contract/worker-multipart.smoke.
 Evidence: `test-results/worker-multipart-first.log/.exit` (0). Contract TypeScript
 and unchanged release integrity pass. No full contract/backend matrix or live
 Cloudflare service was used. Ask before the shadow/frame privacy investigation.
+
+## Shadow/frame privacy result — 2026-11-30
+
+The owner approved this investigation only. Against the delivered Chrome ZIP,
+the focused case reproduces the recorded transition from a contenteditable field
+into an open shadow root, including replaying actual stopped/retired recorder
+states to all three source frames. Every stale delivery is rejected. The shadow
+field and one cross-origin shadow field both retain fill-before-click order,
+variable/secret references, frame/shadow paths, aligned images and applied masks
+covering the actual field in the top-level image. Typed fixture values are absent
+from retained metadata. Injecting invalid top-frame snapshot metadata blocks
+Start with zero captured steps.
+
+The first check and diagnostic follow-up exposed a harness assumption: four
+decoded masked pixels were required to have identical RGB. Capture encodes lossy
+WebP, so that is not guaranteed. Keep the geometry/reference/data assertions and
+check removal of the fixture's sharp alternating black/white edges instead of
+exact color equality. The corrected scenario passes; no production defect or
+historical metadata-unavailable failure reproduces.
+
+```powershell
+pnpm --filter @stepdoc/extension exec node scripts/verify-shadow-privacy-smoke.mjs
+```
+
+Evidence: `test-results/shadow-privacy-focused.log/.exit` (0); retain the preceding
+`shadow-privacy-first` and `shadow-privacy-diagnostic` logs as harness failures.
+No full input-order/frame/privacy matrix ran. Runtime/ZIPs are unchanged. All four
+planned investigations now have focused results; ask before another package.

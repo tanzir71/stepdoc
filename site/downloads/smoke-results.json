@@ -1,13 +1,13 @@
 {
   "format": "stepdoc/release-smoke@1",
-  "version": "0.2.5",
-  "bundleSha256": "740750bd0af9ebb09e2e7d659e78bfa2b2d9a6071b60cc702d5d5c564802f50d",
-  "runtimeSourceSha256": "f59a73057ab261fb13950568e9ca449794417b53d73750f92a82fac8df88c648",
-  "packagingSourceSha256": "628cc7a1c54cc89ee814f872fc75a70bd9561c417643f77f7c4c661f1da3fa34",
+  "version": "0.2.6",
+  "bundleSha256": "73c11b03a2c8f5cce80e0245f0587e19467e5434dfb76e61c8c19d49015278c2",
+  "runtimeSourceSha256": "dc13d4ec386dbb57836c7d7e0d62ea2aa45eb6e1236121eab515fb149c696cf0",
+  "packagingSourceSha256": "470da730489f08b88797bb6a5e24235262c2e34fbf81857b5e8b3479303ab996",
   "level": "smoke-only",
   "scope": "essential-features-only",
   "status": "passed",
-  "checkedAt": "2026-11-30T10:43:28.011Z",
+  "checkedAt": "2026-11-30T12:22:07.009Z",
   "skipped": [
     "broad export/PDF matrix",
     "backend contract suites",
@@ -17,27 +17,27 @@
     {
       "name": "distribution-integrity",
       "status": "passed",
-      "elapsedMs": 1139
+      "elapsedMs": 955
     },
     {
       "name": "compiled-capture-start-retry",
       "status": "passed",
-      "elapsedMs": 7605
+      "elapsedMs": 7966
     },
     {
-      "name": "compiled-extension-recovery-organization-copy-history-json",
+      "name": "compiled-extension-private-import-bulk-backup-restore-preview",
       "status": "passed",
-      "elapsedMs": 4636
+      "elapsedMs": 7597
     },
     {
-      "name": "compiled-browser-recovery-organization-copy-history-json",
+      "name": "compiled-browser-private-import-bulk-backup-restore-preview",
       "status": "passed",
-      "elapsedMs": 4756
+      "elapsedMs": 7535
     },
     {
       "name": "distribution-integrity-after-smoke",
       "status": "passed",
-      "elapsedMs": 1095
+      "elapsedMs": 1168
     }
   ]
 }

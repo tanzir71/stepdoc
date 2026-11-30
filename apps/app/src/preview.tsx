@@ -96,7 +96,7 @@ export function Preview({ id, refresh }: { id: string; refresh: number }) {
         {guide ? (
           <article className="guide-preview">
             <header>
-              <Badge tone="neutral">Stored on this device</Badge>
+              <Badge tone="neutral">Saved guide</Badge>
               <h1>{guide.title}</h1>
               {guide.description ? <p>{guide.description}</p> : null}
               <p className="guide-metadata">
@@ -132,8 +132,8 @@ export function Preview({ id, refresh }: { id: string; refresh: number }) {
           </article>
         ) : state.id === id && state.failed ? (
           <StatePanel title="Guide unavailable">
-            This guide was not found or could not be read on this device. Return
-            to the library to choose another guide.
+            This guide was not found or could not be read in this workspace.
+            Return to the library to choose another guide.
           </StatePanel>
         ) : (
           <p role="status">Loading guide…</p>

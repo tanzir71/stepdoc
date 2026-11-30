@@ -21,13 +21,39 @@ import {
 import { navigate } from './navigation'
 import { ImportControl } from './dialogs'
 import { CollectionDialog } from './CollectionDialog'
+import { BulkDialog } from './BulkDialog'
+import { selectedGuides } from './bulk'
+import { useActivity } from './activity'
 
 export type LibraryState = ReturnType<typeof useLibrary>
-function GuideCard({ guide }: { guide: GuideSummary }) {
+function GuideCard({
+  guide,
+  selecting,
+  selected,
+  toggle,
+}: {
+  guide: GuideSummary
+  selecting: boolean
+  selected: boolean
+  toggle: () => void
+}) {
   const url = useBlob(guide.thumb)
   return (
     <li>
       <article className="guide-card">
+        {selecting ? (
+          <label className="guide-selection">
+            <input
+              type="checkbox"
+              data-sd="library-select-guide"
+              data-sd-guide={guide.id}
+              aria-label={`Select ${guide.title}`}
+              checked={selected}
+              onChange={toggle}
+            />
+            Select guide
+          </label>
+        ) : null}
         <a
           className="guide-card-link"
           href={appHref(`/g/${guide.id}`)}
@@ -121,6 +147,7 @@ export function Library({
   retry: () => void
 }) {
   const { items, all, busy, error, reviewCount } = state
+  const announce = useActivity()
   const collectionIds = [
     ...new Set(
       all.map((guide) => guide.collectionId).filter((id): id is string => !!id),
@@ -160,6 +187,24 @@ export function Library({
         )
       : items
   const visible = route.showAll ? sorted : sorted.slice(0, 8)
+  const selected = selectedGuides(search).filter((id) =>
+    all.some((guide) => guide.id === id),
+  )
+  const selecting =
+    new URLSearchParams(search).get('select') === '1' || selected.length > 0
+  const selectIds = (ids: string[]) => {
+    if (ids.length > 50)
+      announce(
+        'A batch can include up to 50 guides. The first 50 remain selected.',
+      )
+    navigate(
+      libraryUrl(search, {
+        select: '1',
+        selected: ids.slice(0, 50).join(',') || null,
+      }),
+      true,
+    )
+  }
   return (
     <>
       <header className="library-header">
@@ -172,8 +217,7 @@ export function Library({
                 : 'Library'}
           </h1>
           <p>
-            {all.length} guides · {collectionIds.length} collections · stored in
-            this browser
+            {all.length} guides · {collectionIds.length} collections
           </p>
         </div>
         <Input
@@ -194,6 +238,26 @@ export function Library({
           }
         />
         <ImportControl />
+        {!route.collections ? (
+          <Button
+            kind="secondary"
+            data-sd="library-select"
+            onClick={() =>
+              selecting
+                ? navigate(
+                    libraryUrl(search, {
+                      select: null,
+                      selected: null,
+                      bulk: null,
+                    }),
+                    true,
+                  )
+                : selectIds([])
+            }
+          >
+            {selecting ? 'Finish selecting' : 'Select guides'}
+          </Button>
+        ) : null}
         {route.query.collection ? (
           <Button
             kind="secondary"
@@ -219,6 +283,56 @@ export function Library({
         </Button>
       </header>
       <main id="main" tabIndex={-1} className="library-main">
+        {selecting && !route.collections ? (
+          <section className="library-selection" aria-label="Guide selection">
+            <p role="status">
+              {selected.length} selected · up to 50 guides per batch
+            </p>
+            <Button
+              kind="secondary"
+              data-sd="library-select-shown"
+              onClick={() =>
+                selectIds([
+                  ...new Set([
+                    ...selected,
+                    ...visible.map((guide) => guide.id),
+                  ]),
+                ])
+              }
+            >
+              Select shown guides
+            </Button>
+            <Button
+              kind="ghost"
+              data-sd="library-select-clear"
+              onClick={() => selectIds([])}
+            >
+              Clear selection
+            </Button>
+            <Button
+              data-sd="library-bulk-open"
+              disabled={!selected.length || busy}
+              onClick={() => navigate(libraryUrl(search, { bulk: 'manage' }))}
+            >
+              Manage selected ({selected.length})
+            </Button>
+            <Button
+              kind="secondary"
+              data-sd="library-backup-selected"
+              disabled={!selected.length || busy}
+              onClick={() =>
+                navigate(
+                  libraryUrl(search, {
+                    bulk: 'manage',
+                    'bulk-action': 'backup',
+                  }),
+                )
+              }
+            >
+              Back up selected
+            </Button>
+          </section>
+        ) : null}
         <div className="library-filters">
           <SegmentGroup
             value={route.status}
@@ -353,7 +467,19 @@ export function Library({
                 aria-label="Guides"
               >
                 {visible.map((guide) => (
-                  <GuideCard key={guide.id} guide={guide} />
+                  <GuideCard
+                    key={guide.id}
+                    guide={guide}
+                    selecting={selecting}
+                    selected={selected.includes(guide.id)}
+                    toggle={() =>
+                      selectIds(
+                        selected.includes(guide.id)
+                          ? selected.filter((id) => id !== guide.id)
+                          : [...selected, guide.id],
+                      )
+                    }
+                  />
                 ))}
               </ul>
               {visible.length < sorted.length ? (
@@ -406,6 +532,12 @@ export function Library({
       </main>
       <CollectionDialog
         source={new URLSearchParams(search).get('manage-collection')}
+        search={search}
+      />
+      <BulkDialog
+        open={new URLSearchParams(search).get('bulk') === 'manage'}
+        ids={selected}
+        guides={all}
         search={search}
       />
     </>

@@ -123,6 +123,16 @@ export function removeStep(guide: Guide, id: string) {
   guide.steps = guide.steps.filter((step) => step.id !== id)
   reindex(guide)
 }
+export function duplicateStep(guide: Guide, id: string) {
+  if (guide.steps.length >= 500) throw new Error('step_limit')
+  const index = guide.steps.findIndex((step) => step.id === id)
+  if (index < 0) throw new Error('step_missing')
+  const copy = structuredClone(guide.steps[index]!)
+  copy.id = `step-${crypto.randomUUID()}`
+  guide.steps.splice(index + 1, 0, copy)
+  reindex(guide)
+  return copy.id
+}
 export function safePageUrl(text: string, origin?: string): string | null {
   if (!text.trim()) return null
   try {

@@ -148,3 +148,12 @@ planned investigations now have focused results; ask before another package.
 ## Three-hour release extension — 2026-11-30
 
 The owner's subsequent instruction permits extending high-value work within the original combined three-hour cap. The current focused scope adds collection rename/combine/ungroup and create-in-collection, independent private duplication, and reversible archive/restore to content recovery/basic grouping. Source smoke checks cover these changed flows and collection partial-failure/cancellation semantics. The exact compiled kit repeats only the essential recovery/organization/copy/history-JSON flows on Chrome and the optional browser app, plus the existing Start-retry smoke. Rebuild all target archives and check the actual downloadable payloads/checksums. Skip broad contracts, browser/accessibility/export matrices and speculative audits. The full v2 backlog remains deferred.
+
+
+## Continued single-user batch — 0.2.6
+
+The owner explicitly says continue till the original three-hour cap. Extend focused checks to the changed private import/confirmation, batch metadata/selected-backup, restore-preview, step-copy and launcher flows. Preserve earlier non-reproduced capture observations. Three concrete failures reproduce here: published JSON retaining published state, private hosted archive/recovery violating the existing publication guard, and a conflict copy uploading bytes before a pending mask. Each has a narrow before/after receipt in PROGRESS_V2.md. The incomplete browser-app startup also has a local fixture reproducer/fix.
+
+The final selected-site addition uses the existing static builder/redaction gate. The native batch case checks subset inclusion and rejection of an open redaction; the extracted-kit flow checks an image-bearing selected site ZIP. Refresh and requalify every client/deployment archive after this runtime change.
+
+Use native local browser/image fixtures; mocked persistence grant/decline and injected browser opener; one actual local PHP metadata/image-reference scenario; rebuilt Chrome/Edge/Firefox and actual extracted kit/client ZIPs. Test the essential flow with a prepared safe image, not a broad export/browser/backend matrix. Never call billed providers, deploy, run full verify or request owner testing during implementation.

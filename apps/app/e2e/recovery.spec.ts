@@ -42,6 +42,22 @@ test('release smoke: recover content privately, preserve current masks, and grou
   await page.reload()
   const protectedGuide = await storedGuide(page)
   await hook(page, 'inspector-history').click()
+  await page.evaluate(async () => {
+    const path = '/src/repository.ts'
+    const repo: typeof import('../src/repository') = await import(
+      /* @vite-ignore */ path
+    )
+    const adapter = await repo.getStorage(),
+      read = adapter.getVersion.bind(adapter)
+    let first = true
+    adapter.getVersion = async (...args) => {
+      if (first) {
+        first = false
+        throw new Error('Fixture preview read unavailable')
+      }
+      return read(...args)
+    }
+  })
   await page
     .getByRole('button', { name: `Restore version ${version}`, exact: true })
     .click()
@@ -49,6 +65,19 @@ test('release smoke: recover content privately, preserve current masks, and grou
   await expect(
     page.getByRole('dialog', { name: `Restore version ${version}?` }),
   ).toBeVisible()
+  await expect(hook(page, 'history-restore-confirm')).toBeDisabled()
+  await expect(hook(page, 'history-preview-retry')).toBeVisible()
+  expect(await storedGuide(page)).toEqual(protectedGuide)
+  await hook(page, 'history-preview-retry').click()
+  await expect(hook(page, 'history-restore-preview')).toContainText(
+    initial.title,
+  )
+  await expect(hook(page, 'history-restore-preview')).toContainText(
+    initial.steps[0]!.title,
+  )
+  await expect(hook(page, 'history-restore-preview')).toContainText(
+    'Returns without screenshot',
+  )
   await hook(page, 'history-restore-confirm').click()
   await expect
     .poll(async () => (await storedGuide(page)).version)
@@ -56,7 +85,7 @@ test('release smoke: recover content privately, preserve current masks, and grou
   const restored = await storedGuide(page)
   expect(restored.title).toBe(initial.title)
   expect(restored.status).toBe('draft')
-  expect(restored.publish?.isPublic).toBe(false)
+  expect(restored.publish?.isPublic ?? false).toBe(false)
   expect(restored.steps[0]!.screenshot).toEqual(
     protectedGuide.steps[0]!.screenshot,
   )

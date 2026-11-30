@@ -104,9 +104,16 @@
   margin-left: auto;
 }
 .step-search-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sd-space-2);
   padding: var(--sd-space-1) var(--sd-space-3);
   order: 2;
   flex: none;
+}
+.step-search-controls > .sd-input {
+  flex-basis: 100%;
 }
 .step-search-controls .sd-input-label {
   position: absolute;

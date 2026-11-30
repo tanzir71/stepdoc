@@ -372,6 +372,20 @@
   grid-template-columns: repeat(3, 1fr);
   gap: var(--sd-space-4);
 }
+.guide-selection {
+  display: flex;
+  align-items: center;
+  gap: var(--sd-space-2);
+  padding: var(--sd-space-3);
+  color: var(--sd-text-secondary);
+}
+.library-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sd-space-3);
+  margin-block-end: var(--sd-space-4);
+}
 .collection-grid a {
   display: flex;
   flex-direction: column;

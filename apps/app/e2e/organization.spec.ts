@@ -55,7 +55,7 @@ test('collection smoke: create inside a group, rename its members, then ungroup 
     .toBe('draft')
   const restored = await storedGuide(page, id)
   expect(restored.steps[0]!.title).toBe('Keep this instruction')
-  expect(restored.publish?.isPublic).toBe(false)
+  expect(restored.publish?.isPublic ?? false).toBe(false)
 })
 
 test('duplicate smoke: independent private draft, preserved image masks, unchanged original', async ({

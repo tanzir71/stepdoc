@@ -37,15 +37,21 @@ Use the compiled extension: [Chrome ZIP](site/downloads/stepdoc-chrome.zip), [Ed
 
 The v2 extension includes the full local library and editor, capture, redaction and portable image bundles using IndexedDB/OPFS. Export **PDF** through native **Print / Save as PDF**, self-contained **HTML** with embedded fonts/images, Markdown, DOCX, `.stepdoc`, guide.json, Playwright and SKILL.md. These exports work on-device without a backend, including offline. [Version and SHA-256 metadata](site/downloads/extensions.json) accompanies each compiled ZIP.
 
-The **0.2.5 compiled extension** includes [downloadable documentation sites](docs/v2/OFFLINE_SITES.md). In **Export & publish → Documentation site ZIP**, choose one guide, its collection or the library. Extract the ZIP and open `index.html`: human/text/code views, search, local images/fonts and agent files work offline. Open redactions block the download. An optional final public URL adds canonical links and a sitemap.
+The **0.2.6 compiled extension** includes [downloadable documentation sites](docs/v2/OFFLINE_SITES.md). In **Export & publish → Documentation site ZIP**, choose one guide, its collection or the library. Extract the ZIP and open `index.html`: human/text/code views, search, local images/fonts and agent files work offline. Open redactions block the download. An optional final public URL adds canonical links and a sitemap.
 
-The 0.2.5 single-user release adds **basic collections** and **content version restore**. In a guide's title/details dialog, enter a collection name and choose Done; the guide appears in that collection. Clear the name to remove it. Collections are lightweight guide groups; empty groups disappear automatically.
+The 0.2.6 single-user release adds **basic collections** and **content version restore**. In a guide's title/details dialog, enter a collection name and choose Done; the guide appears in that collection. Clear the name to remove it. Collections are lightweight guide groups; empty groups disappear automatically.
 
 Use **Manage collection** to rename or combine groups, or ungroup their guides without deleting content. New guides created inside a collection inherit it. Guide details also offers **Duplicate guide**, which creates an independent private draft with redacted image copies, and reversible **Archive guide / Restore draft**. Archived guides remain under Archived and are excluded from collection/library site exports.
 
 In **Inspector → History → Restore**, recover an older guide's text/details and step order as a new private draft. Current screenshots, annotations and redactions are retained; deleted steps return without screenshots. Existing history remains available, including JSON downloads. This works through the same storage API in the extension, browser app and hosted clients.
 
 The owner capped final work at three hours: these essentials, focused smoke checks and refreshed downloads define this release. Team administration/comments/branding, full server API/maintenance parity, GitHub publishing and MCP/WebMCP/replay remain deferred backlog rather than launch requirements. See [release scope and evidence](docs/v2/RELEASE.md).
+
+The extended 0.2.6 delivery adds **Select guides** for up to 50 guides: assign/remove a collection, archive/restore private drafts, back up just the selection, or export a selected documentation-site ZIP. The site uses the existing redaction gate and excludes archived guides; no collection changes or deployment are needed. Selections and batch actions survive URL reloads. **Duplicate step** keeps current visual layers and variable/secret references; it supports the existing Undo/Redo controls and keyboard shortcuts. History restore previews saved text before confirmation, without loading old images.
+
+Workspace imports show guide/step/image counts before restoring private, unverified copies, with progress and cancellation. JSON imports contain no image payload and discard foreign image references; use a `.stepdoc` bundle for screenshots. In **Settings → Storage & deploy**, request browser eviction protection, export a transfer archive, and download the chosen server/client package. Protection depends on the browser and complements backups.
+
+For the optional compiled browser app, Windows users can double-click `start-stepdoc.cmd`; macOS/Linux users can run `sh start-stepdoc.sh`. Node.js 22.12+ is still required. The launcher opens the ready local app at the stable loopback address; `--no-open` keeps headless use available.
 
 When updating an unpacked extension, reload it in the browser's extension manager and refresh the pages you want to capture.
 

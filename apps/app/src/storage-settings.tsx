@@ -27,6 +27,9 @@ export function StorageSettings({ search }: { search: string }) {
   const [config] = useState(hostedConfig)
   const [health, setHealth] = useState<ApiHealth | undefined>(hosted?.health)
   const [estimate, setEstimate] = useState<StorageEstimate>()
+  const [persisted, setPersisted] = useState<boolean>()
+  const [protecting, setProtecting] = useState(false)
+  const persistenceJob = useRef(0)
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
   const [feedback, setFeedback] = useState('')
@@ -86,9 +89,13 @@ export function StorageSettings({ search }: { search: string }) {
         const adapter = await getStorage()
         job.signal.throwIfAborted()
         await adapter.listGuides()
-        const result = await navigator.storage?.estimate?.()
+        const [result, protection] = await Promise.all([
+          navigator.storage?.estimate?.(),
+          navigator.storage?.persisted?.(),
+        ])
         job.signal.throwIfAborted()
         setEstimate(result)
+        setPersisted(protection)
       }
       announce('Storage checks refreshed.')
     } catch {
@@ -101,6 +108,28 @@ export function StorageSettings({ search }: { search: string }) {
         checkJob.current = null
         setChecking(false)
       }
+    }
+  }
+  const protect = async () => {
+    if (config || protecting || !active || !navigator.storage?.persist) return
+    const job = ++persistenceJob.current
+    setProtecting(true)
+    try {
+      const granted = await navigator.storage.persist()
+      if (job !== persistenceJob.current) return
+      setPersisted(granted)
+      inform(
+        granted
+          ? 'Browser storage protection enabled. Keep workspace backups as well.'
+          : 'The browser did not grant storage protection. Keep an exported workspace backup.',
+      )
+    } catch {
+      if (job === persistenceJob.current)
+        inform(
+          'The browser could not change storage protection. Existing guides were kept.',
+        )
+    } finally {
+      if (job === persistenceJob.current) setProtecting(false)
     }
   }
   useEffect(() => {
@@ -118,14 +147,20 @@ export function StorageSettings({ search }: { search: string }) {
   useEffect(() => {
     let mounted = true
     if (!config)
-      void navigator.storage
-        ?.estimate?.()
-        .then((result) => {
-          if (mounted) setEstimate(result)
+      void Promise.all([
+        navigator.storage?.estimate?.(),
+        navigator.storage?.persisted?.(),
+      ])
+        .then(([result, protection]) => {
+          if (mounted) {
+            setEstimate(result)
+            setPersisted(protection)
+          }
         })
         .catch(() => {})
     return () => {
       mounted = false
+      persistenceJob.current++
     }
   }, [config])
   useEffect(() => {
@@ -306,6 +341,36 @@ export function StorageSettings({ search }: { search: string }) {
                 <div className="storage-usage-track" aria-hidden="true" />
               )}
             </div>
+            {!config ? (
+              <div>
+                <p role="status" data-sd="storage-persistence">
+                  {persisted === true
+                    ? 'Protected from automatic browser storage eviction.'
+                    : persisted === false
+                      ? 'Automatic browser storage eviction protection is not enabled.'
+                      : 'The browser has not reported storage protection.'}{' '}
+                  Clearing browser data or removing this profile still removes
+                  local guides. Keep exported backups.
+                </p>
+                <Button
+                  kind="secondary"
+                  size="s"
+                  data-sd="storage-protect"
+                  disabled={
+                    protecting ||
+                    persisted === true ||
+                    !navigator.storage?.persist
+                  }
+                  onClick={() => void protect()}
+                >
+                  {protecting
+                    ? 'Requesting protection…'
+                    : persisted
+                      ? 'Local storage protected'
+                      : 'Protect local storage'}
+                </Button>
+              </div>
+            ) : null}
           </section>
           <section aria-labelledby="storage-move">
             <h2 className="storage-eyebrow" id="storage-move">
@@ -321,16 +386,22 @@ export function StorageSettings({ search }: { search: string }) {
                     'Keep a private copy in IndexedDB. Single user, offline.',
                   ],
                   [
+                    'php-sqlite',
+                    'PHP + SQLite',
+                    'storage-shield',
+                    'Ready-built shared-hosting package. PHP 8.1+ and private SQLite storage.',
+                  ],
+                  [
                     'cloudflare',
                     'Cloudflare',
                     'storage-cloud',
-                    'Workers + D1 + R2. This server target is not available yet.',
+                    'Compiled Worker and app. Configure your own D1 and private R2 storage.',
                   ],
                   [
-                    'node',
+                    'node-postgres',
                     'Node + Postgres',
                     'storage-database',
-                    'This server target is not available yet.',
+                    'Node source package with the compiled app. Configure Postgres and private object storage.',
                   ],
                 ] as const
               ).map(([id, label, icon, description]) => (
@@ -345,13 +416,23 @@ export function StorageSettings({ search }: { search: string }) {
                     size="s"
                     icon="storage-migrate"
                     data-sd={`storage-migrate-${id}`}
-                    disabled={id !== 'browser' || !active}
+                    disabled={!active}
                     onClick={() =>
-                      navigate('/settings/storage?action=backup&target=browser')
+                      navigate(`/settings/storage?action=backup&target=${id}`)
                     }
                   >
-                    {id === 'browser' ? 'Migrate' : 'Pending'}
+                    Export to move
                   </Button>
+                  <a
+                    href={`https://github.com/tanzir71/stepdoc/raw/refs/heads/main/site/downloads/${id === 'browser' ? 'stepdoc-offline' : id === 'php-sqlite' ? 'stepdoc-php' : id === 'cloudflare' ? 'stepdoc-cloudflare' : 'stepdoc-node'}.zip`}
+                    data-sd={`storage-download-${id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {id === 'browser'
+                      ? 'Download compiled client kit'
+                      : 'Download deployment ZIP'}
+                  </a>
                 </article>
               ))}
             </div>
@@ -380,19 +461,17 @@ export function StorageSettings({ search }: { search: string }) {
                   </tr>
                 </thead>
                 <tbody>
-                {capabilities.map(([label, localCapability, server]) => (
+                  {capabilities.map(([label, localCapability, server]) => (
                     <tr key={label}>
                       <th scope="row">{label}</th>
-                    <td>{localCapability}</td>
+                      <td>{localCapability}</td>
                       {(
                         ['php-sqlite', 'cloudflare', 'node-postgres'] as const
                       ).map((value) => (
                         <td key={value}>
                           {health?.target === value
                             ? server
-                            : value === 'php-sqlite'
-                              ? 'Connect to check'
-                              : 'Pending'}
+                            : 'Connect to check'}
                         </td>
                       ))}
                     </tr>

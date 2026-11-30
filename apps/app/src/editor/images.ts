@@ -86,8 +86,15 @@ export async function materializeImages(
 ): Promise<Guide> {
   const result = structuredClone(draft)
   for (const step of result.steps) {
-    const before = saved.steps.find((item) => item.id === step.id)
     if (!step.screenshot) continue
+    const before =
+      saved.steps.find((item) => item.id === step.id) ??
+      saved.steps.find(
+        (item) =>
+          item.screenshot?.original === step.screenshot?.original &&
+          item.screenshot?.rendered === step.screenshot?.rendered &&
+          visualKey(item) === visualKey(step),
+      )
     if (
       !force.has(step.id) &&
       before?.screenshot &&

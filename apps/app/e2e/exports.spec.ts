@@ -123,7 +123,7 @@ test('a native bundle import rekeys safe pixels and keeps an existing guide as a
   ).toBeVisible()
   await hook(page, 'library-import-copy').click()
   await expect(hook(page, 'activity-live')).toContainText(
-    'Guide and redacted images imported on this device.',
+    'Guide and redacted images imported in this workspace.',
   )
   await expect(hook(page, 'library-guide-open')).toHaveCount(2)
   expect((await storedGuide(page)).steps).toEqual(before.steps)

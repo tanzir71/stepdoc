@@ -14,7 +14,7 @@ import {
   type StepAssets,
 } from '@stepdoc/core/export/archive'
 import { ImageProcessor, imageOptions } from '../editor/images'
-import { newId } from '../model'
+import { importedGuide } from '../imports'
 import type { ExportFormat } from './model'
 import { WORKSPACE_GUIDE_LIMIT } from '@stepdoc/schema/workspace'
 import ExportWorker from './worker?worker'
@@ -205,10 +205,29 @@ export type SiteScope = 'guide' | 'collection' | 'library'
 export async function prepareSite(
   adapter: StorageAdapter,
   source: Guide,
-  options: { title: string; baseUrl?: string; scope: SiteScope },
+  options: {
+    title: string
+    baseUrl?: string
+    scope: SiteScope
+    selection?: readonly string[]
+  },
   signal: AbortSignal,
 ): Promise<DownloadFile> {
+  const selected = options.selection
+    ? [...new Set(options.selection)].sort()
+    : null
+  if (selected && (!selected.length || selected.length > 50))
+    throw new SiteExportError('site_limit')
   const list = async () => {
+    if (selected) {
+      const eligible: string[] = []
+      for (const id of selected) {
+        signal.throwIfAborted()
+        if ((await adapter.getGuide(id)).status !== 'archived')
+          eligible.push(id)
+      }
+      return eligible
+    }
     if (options.scope === 'guide') return [source.id]
     const result: string[] = []
     const cursors = new Set<string>()
@@ -238,6 +257,7 @@ export async function prepareSite(
     return result.sort()
   }
   const ids = await list()
+  if (!ids.length) throw new SiteExportError('invalid_site')
   const records: Guide[] = []
   for (const id of ids) {
     signal.throwIfAborted()
@@ -304,8 +324,20 @@ export async function prepareWorkspace(
   adapter: StorageAdapter,
   signal: AbortSignal,
   progress: (count: number) => void,
+  selection?: readonly string[],
 ) {
+  const selected = selection ? [...new Set(selection)].sort() : null
+  if (selected && (!selected.length || selected.length > 50))
+    throw new ArchiveError('archive_limit')
   const list = async () => {
+    if (selected) {
+      const guides: Guide[] = []
+      for (const id of selected) {
+        signal.throwIfAborted()
+        guides.push(await adapter.getGuide(id))
+      }
+      return guides
+    }
     const guides = []
     const cursors = new Set<string>()
     let cursor: string | undefined
@@ -356,13 +388,7 @@ export async function saveBundle(
   copy = false,
   signal?: AbortSignal,
 ): Promise<Guide> {
-  const guide = structuredClone(bundle.guide)
-  if (copy) {
-    guide.id = newId(guide.title)
-    guide.uuid = crypto.randomUUID()
-    if (guide.publish)
-      guide.publish = { publicId: null, isPublic: false, targets: [] }
-  }
+  const guide = importedGuide(bundle.guide, { copy, images: true })
   const processor = guide.steps.some((step) => step.screenshot)
     ? new ImageProcessor()
     : null

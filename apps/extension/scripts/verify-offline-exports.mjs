@@ -340,6 +340,7 @@ try {
     mimeType: 'application/vnd.stepdoc+zip',
     buffer: workspaceBytes,
   })
+  await page.locator('[data-sd="library-import-workspace-confirm"]').click()
   await expect(
     page
       .getByRole('status')

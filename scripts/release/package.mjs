@@ -77,6 +77,8 @@ async function compose() {
   app['serve.mjs'] = await readFile(
     join(workspace, 'scripts/release/serve.mjs'),
   )
+  for (const launcher of ['start-stepdoc.cmd', 'start-stepdoc.sh'])
+    app[launcher] = await readFile(join(workspace, 'scripts/release', launcher))
   app['START_HERE.md'] = await readFile(join(workspace, start))
   app['LICENSE.txt'] = license
   app['OFL.txt'] = fontLicense

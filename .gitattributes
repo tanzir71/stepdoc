@@ -6,3 +6,5 @@ packages/ui/assets/fonts/OFL.txt -text
 apps/app/public/assets/fonts/OFL.txt -text
 site/downloads/*.zip -text
 site/demo/** -text
+scripts/release/start-stepdoc.cmd text eol=lf
+scripts/release/start-stepdoc.sh text eol=lf

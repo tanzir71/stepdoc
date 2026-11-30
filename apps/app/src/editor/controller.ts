@@ -1,7 +1,6 @@
 import type { Guide } from '@stepdoc/schema'
 import { StorageError, type StorageAdapter } from '@stepdoc/storage'
-import { validDraft } from './model'
-import { visualKey } from './model'
+import { validDraft, visualKey } from './model'
 import { mergeGuides } from './merge'
 import { recoverVersion } from './recovery'
 
@@ -275,67 +274,5 @@ export class EditorController {
       error: null,
     })
     return (await this.flush()) ? [] : ['guide.changed-again']
-  }
-  /** Keep both documents; a conflict never writes over another tab's version. */
-  async saveCopy() {
-    if (this.running) await this.running
-    const input = structuredClone(this.state.guide)
-    input.id = `${input.id.slice(0, 60)}-${crypto.randomUUID().slice(0, 8)}`
-    input.uuid = crypto.randomUUID()
-    input.version = 1
-    // New records cannot refer to blobs owned by another guide. Create the steps
-    // first, then copy only adapter-validated raster blobs under the new owner.
-    let copy = await this.adapter.createGuide({
-      ...input,
-      steps: input.steps.map((step) => ({ ...step, screenshot: undefined })),
-    })
-    try {
-      for (const step of input.steps)
-        if (step.screenshot) {
-          const copied = copy.steps.find((item) => item.id === step.id)!
-          const original = step.screenshot.original
-            ? await this.adapter.getBlob(step.screenshot.original)
-            : null
-          const rendered = await this.adapter.getBlob(step.screenshot.rendered)
-          copied.screenshot = {
-            ...step.screenshot,
-            original: original
-              ? (
-                  await this.adapter.putBlob(copy.id, {
-                    file: original,
-                    stepId: step.id,
-                    kind: 'original',
-                  })
-                ).key
-              : null,
-            rendered: (
-              await this.adapter.putBlob(copy.id, {
-                file: rendered,
-                stepId: step.id,
-                kind: 'rendered',
-              })
-            ).key,
-          }
-        }
-      // Apply any unsaved image edits after copying safe original pixels.
-      const force = new Set(
-        input.steps
-          .filter((step) => {
-            const saved = this.saved.steps.find((item) => item.id === step.id)
-            return !saved || visualKey(saved) !== visualKey(step)
-          })
-          .map((step) => step.id),
-      )
-      const prepared = await this.materialize(
-        copy,
-        structuredClone(copy),
-        force,
-      )
-      copy = await this.adapter.saveGuide(prepared, copy.version)
-      return copy
-    } catch (error) {
-      await this.adapter.deleteGuide(copy.id).catch(() => {})
-      throw error
-    }
   }
 }

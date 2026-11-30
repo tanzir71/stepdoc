@@ -63,6 +63,13 @@ const guide = {
   id: 'essential-guide',
   title: 'Essential workflow',
   version: 1,
+  status: 'published',
+  publish: {
+    publicId: 'external-public-id',
+    isPublic: true,
+    targets: ['link'],
+  },
+  verification: { status: 'passed' },
   createdAt: '2026-11-30T00:00:00Z',
   updatedAt: '2026-11-30T00:00:00Z',
   steps: [
@@ -79,6 +86,27 @@ async function workflow(page, url) {
   await page.getByText('Essential workflow', { exact: true }).click()
   await page.locator('[data-sd=guide-edit]').click()
   const hook = (name) => page.locator(`[data-sd="${name}"]`)
+  await expect(page.getByText('Draft', { exact: true })).toBeVisible()
+  const safeImage = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 640
+    canvas.height = 400
+    const context = canvas.getContext('2d')
+    context.fillStyle = 'rgb(240,240,240)'
+    context.fillRect(0, 0, 640, 400)
+    context.fillStyle = 'rgb(0,0,0)'
+    context.fillRect(80, 80, 120, 24)
+    const file = await new Promise((done) => canvas.toBlob(done, 'image/png'))
+    return [...new Uint8Array(await file.arrayBuffer())]
+  })
+  await hook('editor-image-file').setInputFiles({
+    name: 'prepared-safe.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(safeImage),
+  })
+  await expect(hook('canvas-image')).toHaveAttribute('aria-busy', 'false')
+  await expect(hook('canvas-image').locator('img')).toBeVisible()
+  await expect(hook('editor-save-status')).toContainText('Saved ·')
   await expect(hook('step-title')).toHaveValue('Original instruction')
   const version = async () =>
     Number(
@@ -99,9 +127,18 @@ async function workflow(page, url) {
     page.getByRole('dialog', { name: `Restore version ${initial}?` }),
   ).toBeVisible()
   const before = await version()
+  await expect(hook('history-restore-preview')).toContainText(
+    'Original instruction',
+  )
   await hook('history-restore-confirm').click()
   await expect(hook('step-title')).toHaveValue('Original instruction')
   await expect.poll(version).toBeGreaterThan(before)
+  await hook('editor-step-duplicate').click()
+  await expect(hook('editor-step-select')).toHaveCount(2)
+  await hook('editor-undo').click()
+  await expect(hook('editor-step-select')).toHaveCount(1)
+  await hook('editor-redo').click()
+  await expect(hook('editor-step-select')).toHaveCount(2)
   const row = page
     .getByRole('list', { name: 'Saved versions' })
     .getByRole('listitem')
@@ -179,6 +216,73 @@ async function workflow(page, url) {
       exact: true,
     }),
   ).toBeVisible()
+  const selectOriginal = async () => {
+    if (!(await hook('library-select-guide').count()))
+      await hook('library-select').click()
+    await page
+      .locator('[data-sd=library-select-guide][data-sd-guide=essential-guide]')
+      .check()
+  }
+  for (const action of ['archive', 'restore']) {
+    await selectOriginal()
+    await hook('library-bulk-open').click()
+    await hook('library-bulk-action').selectOption(action)
+    await hook('library-bulk-confirm').click()
+    await expect(
+      page.getByRole('dialog', { name: 'Manage 1 selected guide' }),
+    ).not.toBeVisible()
+  }
+  await selectOriginal()
+  await hook('library-bulk-open').click()
+  await hook('library-bulk-action').selectOption('site')
+  await hook('library-bulk-site-title').fill('Selected workflow')
+  const siteDownloading = page.waitForEvent('download')
+  await hook('library-bulk-confirm').click()
+  const siteDownload = await siteDownloading
+  const selectedSite = unzip(await readFile(await siteDownload.path()))
+  const selectedIndex = new TextDecoder().decode(selectedSite['llms.txt'])
+  assert.ok(selectedIndex.includes('Essential workflow'))
+  assert.ok(!selectedIndex.includes('Essential workflow (copy)'))
+  await hook('library-backup-selected').click()
+  const selectedDownloading = page.waitForEvent('download')
+  await hook('library-bulk-confirm').click()
+  const selectedDownload = await selectedDownloading
+  const selectedBytes = await readFile(await selectedDownload.path())
+  const selectedArchive = unzip(selectedBytes)
+  const selectedManifest = JSON.parse(
+    new TextDecoder().decode(selectedArchive['manifest.json']),
+  )
+  assert.equal(selectedManifest.files.length, 1)
+  const selectedBundle = unzip(selectedArchive[selectedManifest.files[0].path])
+  const selectedGuide = JSON.parse(
+    new TextDecoder().decode(selectedBundle['guide.json']),
+  )
+  assert.equal(selectedGuide.id, 'essential-guide')
+  assert.equal(selectedGuide.status, 'draft')
+  assert.equal(selectedGuide.publish.isPublic, false)
+  assert.equal(selectedGuide.verification.status, 'never-run')
+  await hook('library-import-file').setInputFiles({
+    name: 'selected.stepdoc',
+    mimeType: 'application/vnd.stepdoc+zip',
+    buffer: selectedBytes,
+  })
+  await expect(
+    page.getByRole('dialog', { name: 'Restore workspace archive' }),
+  ).toContainText('1 guide')
+  await expect(hook('library-guide-open')).toHaveCount(3)
+  await hook('library-import-workspace-confirm').click()
+  await expect(hook('library-guide-open')).toHaveCount(4)
+  await hook('settings-open').click()
+  await hook('settings-storage-details').click()
+  await expect(hook('storage-persistence')).toBeVisible()
+  await expect(hook('storage-download-cloudflare')).toHaveAttribute(
+    'href',
+    /stepdoc-cloudflare.zip$/,
+  )
+  await expect(hook('storage-download-node-postgres')).toHaveAttribute(
+    'href',
+    /stepdoc-node.zip$/,
+  )
 }
 let context, serving
 try {
@@ -228,14 +332,22 @@ try {
   const worker = await extensionWorker(context),
     workerUrl = new URL(worker.url())
   const page = await context.newPage()
-  await step('compiled-extension-recovery-organization-copy-history-json', () =>
-    workflow(page, `${workerUrl.protocol}//${workerUrl.host}/app.html`),
+  await step(
+    'compiled-extension-private-import-bulk-backup-restore-preview',
+    () => workflow(page, `${workerUrl.protocol}//${workerUrl.host}/app.html`),
   )
   const server = await import(pathToFileURL(join(browser, 'serve.mjs')).href)
-  serving = await server.serveBrowser({ port: 0 })
+  const opened = []
+  serving = await server.launchBrowserApp({ port: 0, open: true }, (origin) => {
+    opened.push(origin)
+  })
+  assert.deepEqual(opened, [serving.origin])
+  for (const launcher of ['start-stepdoc.cmd', 'start-stepdoc.sh'])
+    assert.ok((await readFile(join(browser, launcher))).length > 0)
   const browserPage = await context.newPage()
-  await step('compiled-browser-recovery-organization-copy-history-json', () =>
-    workflow(browserPage, serving.origin),
+  await step(
+    'compiled-browser-private-import-bulk-backup-restore-preview',
+    () => workflow(browserPage, serving.origin),
   )
   await step('distribution-integrity-after-smoke', checkRelease)
   receipt.status = 'passed'

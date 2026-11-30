@@ -1,5 +1,6 @@
 import type { Guide } from '@stepdoc/schema'
 import { validDraft } from './model'
+import { privatePublication } from '../publication'
 
 /** Restore content without bringing less-redacted historical pixels back. */
 export function recoverVersion(snapshot: Guide, current: Guide): Guide {
@@ -13,7 +14,7 @@ export function recoverVersion(snapshot: Guide, current: Guide): Guide {
     createdAt: current.createdAt,
     updatedAt: current.updatedAt,
     status: 'draft',
-    publish: { isPublic: false, targets: [] },
+    publish: privatePublication(current.publish),
     verification: { status: 'never-run' },
     steps: snapshot.steps.map((old) => {
       const now = latest.get(old.id)

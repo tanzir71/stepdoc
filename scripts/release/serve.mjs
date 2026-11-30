@@ -10,6 +10,7 @@ import {
   sep,
 } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { spawn } from 'node:child_process'
 
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -27,6 +28,8 @@ export async function serveBrowser({
   port = 4173,
 } = {}) {
   const directory = await realpath(root)
+  if (!(await stat(join(directory, 'index.html'))).isFile())
+    throw new Error('Compiled app entry is missing')
   const server = createServer(async (request, response) => {
     const send = (status, body = '') => {
       response.writeHead(status, {
@@ -103,26 +106,96 @@ export async function serveBrowser({
       }),
   }
 }
+const usage = 'Use node serve.mjs [--port 4173] [--open|--no-open]'
+export function browserOptions(args) {
+  let port = 4173,
+    open = false,
+    suppliedPort = false
+  for (let index = 0; index < args.length; index++) {
+    const value = args[index]
+    if (value === '--open') open = true
+    else if (value === '--no-open') open = false
+    else if (
+      value === '--port' &&
+      !suppliedPort &&
+      /^\d+$/.test(args[index + 1] ?? '')
+    ) {
+      port = Number(args[++index])
+      suppliedPort = true
+    } else throw new Error(usage)
+  }
+  if (!Number.isInteger(port) || port < 0 || port > 65535)
+    throw new Error(usage)
+  return { port, open }
+}
+function openLocalBrowser(origin) {
+  if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))
+    throw new Error('Invalid local address')
+  const [command, args] =
+    process.platform === 'win32'
+      ? ['rundll32.exe', ['url.dll,FileProtocolHandler', origin]]
+      : process.platform === 'darwin'
+        ? ['open', [origin]]
+        : ['xdg-open', [origin]]
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      windowsHide: true,
+      detached: true,
+      stdio: 'ignore',
+    })
+    child.once('error', reject)
+    child.once('spawn', () => {
+      child.unref()
+      resolve()
+    })
+  })
+}
+/** Start listening before opening the fixed local origin. No automatic port fallback. */
+export async function launchBrowserApp(options, opener = openLocalBrowser) {
+  const app = await serveBrowser(options)
+  if (options.open)
+    await Promise.resolve()
+      .then(() => opener(app.origin))
+      .catch(() => {
+        console.error(`Open ${app.origin} in your browser.`)
+      })
+  return app
+}
 if (
   process.argv[1] &&
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  const args = process.argv.slice(2)
-  if (
-    args.length &&
-    (args.length !== 2 || args[0] !== '--port' || !/^\d+$/.test(args[1]))
-  )
-    throw new Error('Use node serve.mjs [--port 4173]')
-  const port = args.length ? Number(args[1]) : 4173
-  if (!Number.isInteger(port) || port < 0 || port > 65535)
-    throw new Error('Invalid local port')
-  const app = await serveBrowser({ port })
-  console.log(`StepDoc browser app: ${app.origin}`)
-  console.log(
-    'Keep this address/port for the same browser library. Ctrl+C stops the local server.',
-  )
-  for (const signal of ['SIGINT', 'SIGTERM'])
-    process.once(signal, () => {
-      void app.close().then(() => process.exit(0))
-    })
+  if (process.argv.includes('--help')) console.log(usage)
+  else {
+    let options
+    try {
+      options = browserOptions(process.argv.slice(2))
+      const [major, minor] = process.versions.node.split('.').map(Number)
+      if (major < 22 || (major === 22 && minor < 12)) {
+        console.error(
+          'StepDoc needs Node.js 22.12 or newer. No package install or app build is needed.',
+        )
+        process.exitCode = 1
+      } else {
+        const app = await launchBrowserApp(options)
+        console.log(`StepDoc browser app: ${app.origin}`)
+        console.log(
+          'Keep this address/port for the same browser library. Ctrl+C stops the local server.',
+        )
+        for (const signal of ['SIGINT', 'SIGTERM'])
+          process.once(signal, () => {
+            void app.close().then(() => process.exit(0))
+          })
+      }
+    } catch (error) {
+      console.error(
+        error?.code === 'EADDRINUSE'
+          ? `Port ${options.port} is already in use. Stop the existing instance or choose another port deliberately. Each port has its own browser library.`
+          : options
+            ? 'The local app could not start. Extract the complete browser ZIP and retry.'
+            : usage,
+      )
+      process.exitCode = 1
+    }
+  }
 }

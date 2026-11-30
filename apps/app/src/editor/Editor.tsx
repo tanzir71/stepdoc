@@ -30,6 +30,7 @@ import {
   moveBefore,
   changeStepType,
   removeStep,
+  duplicateStep,
   type EditorMode,
   type InspectorPanel,
 } from './model'
@@ -50,6 +51,8 @@ import {
 import type { AiSuggestions } from '@stepdoc/schema/ai'
 import { hostedConfig } from '../hosted-config'
 import { collectionName } from './recovery'
+import { RestorePreview } from './RestorePreview'
+import { privatePublication } from '../publication'
 
 function Row({
   step,
@@ -231,8 +234,16 @@ function EditorLoaded({
   const detailsDialog = useRef<HTMLDialogElement>(null)
   const restoreDialog = useRef<HTMLDialogElement>(null)
   const [restoring, setRestoring] = useState(false)
+  const [restoreAttempt, setRestoreAttempt] = useState(0)
+  const [restorePreview, setRestorePreview] = useState<{
+    version: number
+    guide?: Guide
+    failed?: boolean
+  } | null>(null)
   const [collectionDraft, setCollectionDraft] = useState('')
   const [copying, setCopying] = useState(false)
+  const [stepCopying, setStepCopying] = useState(false)
+  const stepCopyJob = useRef(false)
   const [copyError, setCopyError] = useState<string | null>(null)
   const copyJob = useRef<AbortController | null>(null)
   useEffect(() => () => copyJob.current?.abort(), [])
@@ -248,6 +259,29 @@ function EditorLoaded({
     if (restoreVersion !== null) restoreDialog.current?.showModal()
     else restoreDialog.current?.close()
   }, [restoreVersion])
+  useEffect(() => {
+    if (restoreVersion === null) {
+      setRestorePreview(null)
+      return
+    }
+    let active = true
+    setRestorePreview({ version: restoreVersion })
+    void getStorage()
+      .then((adapter) => adapter.getVersion(id, restoreVersion))
+      .then((saved) => {
+        if (saved.id !== id || saved.version !== restoreVersion)
+          throw new Error('version_identity')
+        if (active) setRestorePreview({ version: restoreVersion, guide: saved })
+      })
+      .catch(() => {
+        if (active) setRestorePreview({ version: restoreVersion, failed: true })
+      })
+    return () => {
+      active = false
+    }
+  }, [id, restoreVersion, restoreAttempt])
+  const preview =
+    restorePreview?.version === restoreVersion ? restorePreview : null
   const deleteDialog = useRef<HTMLDialogElement>(null)
   const conflictDialog = useRef<HTMLDialogElement>(null)
   const leaveDialog = useRef<HTMLDialogElement>(null)
@@ -477,7 +511,9 @@ function EditorLoaded({
     })
   const copyConflict = () =>
     runConflict('Saving a separate copy…', async () => {
-      const copy = await controller.saveCopy()
+      const snapshot = structuredClone(controller.snapshot().guide)
+      const { duplicateGuide } = await import('../exports/client')
+      const copy = await duplicateGuide(await getStorage(), snapshot)
       await controller.discard()
       conflictDialog.current?.close()
       changed()
@@ -729,6 +765,56 @@ function EditorLoaded({
                   />
                 </div>
                 <div className="step-search-controls">
+                  <Button
+                    kind="secondary"
+                    size="s"
+                    data-sd="editor-step-duplicate"
+                    disabled={
+                      stepCopying ||
+                      imageBusy ||
+                      state.saving ||
+                      !!state.error ||
+                      guide.steps.length >= 500
+                    }
+                    onClick={() => {
+                      if (stepCopyJob.current) return
+                      stepCopyJob.current = true
+                      setStepCopying(true)
+                      const source = step.id
+                      void (async () => {
+                        if (!(await controller.flush())) return
+                        let created = ''
+                        controller.edit((doc) => {
+                          created = duplicateStep(doc, source)
+                        })
+                        const next = controller
+                          .snapshot()
+                          .guide.steps.find((item) => item.id === created)!
+                        route({
+                          step: String(next.index),
+                          layer: null,
+                          q: null,
+                        })
+                        if (await controller.flush()) {
+                          changed()
+                          announce(
+                            'Step duplicated. Current screenshots and redactions were kept.',
+                          )
+                        }
+                      })()
+                        .catch(() =>
+                          announce(
+                            'The step could not be duplicated. Your working copy was kept.',
+                          ),
+                        )
+                        .finally(() => {
+                          stepCopyJob.current = false
+                          setStepCopying(false)
+                        })
+                    }}
+                  >
+                    {stepCopying ? 'Duplicating…' : 'Duplicate step'}
+                  </Button>
                   <Button
                     kind="ghost"
                     size="s"
@@ -1337,7 +1423,7 @@ function EditorLoaded({
                 controller.edit((doc) => {
                   doc.collectionId = collectionName(collectionDraft)
                   doc.status = archived ? 'archived' : 'draft'
-                  doc.publish = { isPublic: false, targets: [] }
+                  doc.publish = privatePublication(doc.publish)
                 })
                 detailsDialog.current?.close()
                 void controller.flush().then((ok) => {
@@ -1428,6 +1514,29 @@ function EditorLoaded({
         <p>
           The result is a private draft. The current version stays in history.
         </p>
+        {preview?.guide ? (
+          <RestorePreview
+            key={preview.version}
+            saved={preview.guide}
+            current={guide}
+          />
+        ) : preview?.failed ? (
+          <div>
+            <p role="alert">
+              The saved text could not be loaded. Current guide content is
+              unchanged.
+            </p>
+            <Button
+              kind="secondary"
+              data-sd="history-preview-retry"
+              onClick={() => setRestoreAttempt((value) => value + 1)}
+            >
+              Retry preview
+            </Button>
+          </div>
+        ) : (
+          <p role="status">Loading saved text…</p>
+        )}
         <div className="dialog-actions">
           <Button
             kind="secondary"
@@ -1439,9 +1548,15 @@ function EditorLoaded({
           </Button>
           <Button
             data-sd="history-restore-confirm"
-            disabled={restoring || restoreVersion === null || imageBusy}
+            disabled={
+              restoring ||
+              restoreVersion === null ||
+              imageBusy ||
+              !preview?.guide
+            }
             onClick={async () => {
-              if (restoring || restoreVersion === null) return
+              if (restoring || restoreVersion === null || !preview?.guide)
+                return
               setRestoring(true)
               try {
                 const result = await controller.restoreVersion(restoreVersion)

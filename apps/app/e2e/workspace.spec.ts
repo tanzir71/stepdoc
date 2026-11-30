@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { importWorkspace } from '@stepdoc/core/export/workspace'
 import { hook } from './helpers'
 import { prepareEditor, storedGuide } from './editor-helpers'
+import AxeBuilder from '@axe-core/playwright'
 
 test('W07 exports native redacted images, restores copies without a backend, and preserves the source guide', async ({
   page,
@@ -19,6 +20,8 @@ test('W07 exports native redacted images, restores copies without a backend, and
     await adapter.saveGuide(
       {
         ...guide,
+        status: 'published',
+        verification: { status: 'passed' },
         publish: {
           publicId: 'source-public-id',
           isPublic: true,
@@ -67,6 +70,21 @@ test('W07 exports native redacted images, restores copies without a backend, and
     buffer: Buffer.from(bytes),
   })
   await expect(
+    page.getByRole('dialog', { name: 'Restore workspace archive' }),
+  ).toContainText('1 guide')
+  await expect(
+    page.getByRole('list', { name: 'Guides in archive' }),
+  ).toContainText(source.title)
+  expect(await storedGuide(page)).toEqual(source)
+  expect(
+    (
+      await new AxeBuilder({ page }).include('dialog[open]').analyze()
+    ).violations.filter(
+      (item) => item.impact === 'serious' || item.impact === 'critical',
+    ),
+  ).toEqual([])
+  await hook(page, 'library-import-workspace-confirm').click()
+  await expect(
     page
       .getByRole('status')
       .filter({ hasText: 'Workspace restored: 1 guide copy.' })
@@ -88,5 +106,9 @@ test('W07 exports native redacted images, restores copies without a backend, and
     isPublic: false,
     targets: [],
   })
+  expect(copies.find((item) => item.id !== source.id)?.status).toBe('draft')
+  expect(
+    copies.find((item) => item.id !== source.id)?.verification?.status,
+  ).toBe('never-run')
   expect(apiRequests).toEqual([])
 })

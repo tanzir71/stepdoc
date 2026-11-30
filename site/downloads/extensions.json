@@ -1,26 +1,26 @@
 {
   "format": "stepdoc/extension-distribution@1",
-  "version": "0.2.5",
-  "sourceSha256": "f59a73057ab261fb13950568e9ca449794417b53d73750f92a82fac8df88c648",
+  "version": "0.2.6",
+  "sourceSha256": "dc13d4ec386dbb57836c7d7e0d62ea2aa45eb6e1236121eab515fb149c696cf0",
   "browsers": {
     "chrome": {
       "file": "stepdoc-chrome.zip",
-      "sha256": "1bb31819acfdc9eb5df24896446bebc469c7f02c8456883e72c477d9b6f311b2",
-      "bytes": 1280455,
+      "sha256": "fca7066de9a92f71fcec8dc1e2a234e788dc528b25e216ad6d76af4c5099b9cc",
+      "bytes": 1284848,
       "files": 166,
       "signed": false
     },
     "edge": {
       "file": "stepdoc-edge.zip",
-      "sha256": "413f49f6f89625b0b8f5ce1879bbe0c546e40afdceca31d6146fc9531c4544eb",
-      "bytes": 1280453,
+      "sha256": "a82e8cabd4bb53847c2db1ab41c063d7974617f701a48de59af25aca44acfa83",
+      "bytes": 1284846,
       "files": 166,
       "signed": false
     },
     "firefox": {
       "file": "stepdoc-firefox.zip",
-      "sha256": "c1b1982107432c4ef64653deb69e0a1fde1f03ec9af45ecef1aec41de7b3a250",
-      "bytes": 1279315,
+      "sha256": "efb5dbfbca1d903ff1a1b3277b1dff95bed29e80b55f539a0572c63213de4661",
+      "bytes": 1283707,
       "files": 163,
       "signed": false
     }

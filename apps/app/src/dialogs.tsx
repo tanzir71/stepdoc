@@ -3,7 +3,8 @@ import { Button, Input } from '@stepdoc/ui'
 import type { GuideInput } from '@stepdoc/schema'
 import { StorageError } from '@stepdoc/storage'
 import { getStorage, changed } from './repository'
-import { importGuide, libraryUrl, manualGuide, newId } from './model'
+import { importGuide, libraryUrl, manualGuide } from './model'
+import { importedGuide } from './imports'
 import { navigate } from './navigation'
 import { routeLocation } from './app-url'
 import { useActivity } from './activity'
@@ -57,7 +58,7 @@ export function CreateDialog({
               setTitle('')
               setInstruction('')
               dialog.current?.close()
-              announce('Guide created on this device.')
+              announce('Guide created in this workspace.')
               navigate(`/g/${guide.id}`)
             })
             .catch(() => {
@@ -118,10 +119,15 @@ export function ImportControl() {
   const file = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [pending, setPending] = useState<PendingImport | null>(null)
+  const [showAllImports, setShowAllImports] = useState(false)
   const [busy, setBusy] = useState(false)
   const announce = useActivity()
   const job = useRef<AbortController | null>(null)
   const restored = useRef(0)
+  const [progress, setProgress] = useState<{
+    completed: number
+    total: number
+  } | null>(null)
   useEffect(() => () => job.current?.abort(), [])
   const cancel = () => {
     job.current?.abort()
@@ -149,20 +155,22 @@ export function ImportControl() {
       if (controller.signal.aborted) return
       if (input.kind === 'workspace') {
         const { saveBundle } = await import('./exports/client')
+        setProgress({ completed: 0, total: input.bundles.length })
         for (const bundle of input.bundles) {
           controller.signal.throwIfAborted()
           await saveBundle(adapter, bundle, true, controller.signal)
           restored.current++
+          setProgress({
+            completed: restored.current,
+            total: input.bundles.length,
+          })
         }
       } else if (input.kind === 'bundle') {
         const { saveBundle } = await import('./exports/client')
         await saveBundle(adapter, input.bundle, copy, controller.signal)
       } else {
-        const guide = input.guide
         const saved = await adapter.createGuide(
-          copy
-            ? { ...guide, id: newId(guide.title), uuid: crypto.randomUUID() }
-            : guide,
+          importedGuide(input.guide, { copy }),
         )
         if (controller.signal.aborted) {
           await adapter.deleteGuide(saved.id)
@@ -177,16 +185,16 @@ export function ImportControl() {
         input.kind === 'workspace'
           ? `Workspace restored: ${restored.current} guide ${restored.current === 1 ? 'copy' : 'copies'}. Existing guides were kept.`
           : input.kind === 'bundle'
-            ? 'Guide and redacted images imported on this device.'
+            ? 'Guide and redacted images imported in this workspace.'
             : input.guide.steps.some((step) => step.screenshot)
-              ? 'Guide data imported. Image files were not included in this JSON file.'
-              : 'Guide imported on this device.',
+              ? 'Guide data imported without image files. Use a .stepdoc bundle to include images.'
+              : 'Guide imported in this workspace.',
       )
     } catch (error) {
       if (controller.signal.aborted) return
       if (input.kind === 'workspace')
         announce(
-          `Workspace restore stopped after ${restored.current} of ${input.bundles.length} copies. Completed copies remain in the library. Existing guides were kept.`,
+          `Workspace restore stopped after ${restored.current} of ${input.bundles.length} confirmed copies. Existing guides were kept. Check the library before retrying.`,
         )
       else if (
         !copy &&
@@ -196,7 +204,9 @@ export function ImportControl() {
         setPending(input)
         dialog.current?.showModal()
       } else
-        announce('The guide could not be imported. Existing guides were kept.')
+        announce(
+          'The guide could not be imported. Existing guides were kept. Check the library before retrying.',
+        )
     } finally {
       if (input.kind === 'workspace' && restored.current) changed()
       if (job.current === controller) {
@@ -226,6 +236,12 @@ export function ImportControl() {
           Cancel import
         </Button>
       ) : null}
+      {busy && progress ? (
+        <p role="status" data-sd="library-import-progress">
+          Restoring workspace: {progress.completed} of {progress.total} guide
+          copies completed.
+        </p>
+      ) : null}
       <input
         ref={file}
         className="sd-sr-only"
@@ -252,6 +268,7 @@ export function ImportControl() {
             return
           }
           setBusy(true)
+          setProgress(null)
           restored.current = 0
           const controller = new AbortController()
           job.current = controller
@@ -267,15 +284,20 @@ export function ImportControl() {
               .then(({ parsePortable }) =>
                 parsePortable(selected, controller.signal),
               )
-              .then(({ bundle, workspace }) =>
-                save(
-                  workspace
-                    ? { kind: 'workspace', bundles: workspace }
-                    : { kind: 'bundle', bundle: bundle! },
+              .then(({ bundle, workspace }) => {
+                if (controller.signal.aborted) return
+                if (workspace) {
+                  setShowAllImports(false)
+                  setPending({ kind: 'workspace', bundles: workspace })
+                  dialog.current?.showModal()
+                  return
+                }
+                return save(
+                  { kind: 'bundle', bundle: bundle! },
                   false,
                   controller,
-                ),
-              )
+                )
+              })
               .catch(() => {
                 if (controller.signal.aborted) return
                 announce(
@@ -307,25 +329,83 @@ export function ImportControl() {
         ref={dialog}
         className="app-dialog"
         aria-labelledby="import-heading"
-        onCancel={() => {
-          job.current?.abort()
-          setPending(null)
+        onCancel={(event) => {
+          event.preventDefault()
+          cancel()
         }}
       >
-        <h2 id="import-heading">This guide is already in your library</h2>
-        <p>Keep the saved guide and import this file as a separate copy.</p>
+        <h2 id="import-heading">
+          {pending?.kind === 'workspace'
+            ? 'Restore workspace archive'
+            : 'This guide is already in your library'}
+        </h2>
+        {pending?.kind === 'workspace' ? (
+          <>
+            <p>
+              {pending.bundles.length}{' '}
+              {pending.bundles.length === 1 ? 'guide' : 'guides'} ·{' '}
+              {pending.bundles.reduce(
+                (total, bundle) => total + bundle.guide.steps.length,
+                0,
+              )}{' '}
+              steps ·{' '}
+              {pending.bundles.reduce(
+                (total, bundle) => total + Object.keys(bundle.assets).length,
+                0,
+              )}{' '}
+              step images.
+            </p>
+            <p>
+              Restore these as private, unverified copies. Existing guides stay
+              in place. Saved version history and credentials are not included.
+              Confirm to start restoring.
+            </p>
+            <ul aria-label="Guides in archive">
+              {(showAllImports
+                ? pending.bundles
+                : pending.bundles.slice(0, 12)
+              ).map((bundle, index) => (
+                <li key={index}>
+                  {bundle.guide.title} · {bundle.guide.steps.length} steps
+                </li>
+              ))}
+            </ul>
+            {!showAllImports && pending.bundles.length > 12 ? (
+              <Button
+                kind="secondary"
+                data-sd="library-import-show-all"
+                onClick={() => setShowAllImports(true)}
+              >
+                Show all {pending.bundles.length} guides
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <p>
+            Keep the saved guide and import this file as a separate private
+            copy.
+          </p>
+        )}
         <div className="dialog-actions">
           <Button data-sd="library-import-cancel" kind="ghost" onClick={cancel}>
             Cancel
           </Button>
           <Button
-            data-sd="library-import-copy"
-            disabled={busy}
+            data-sd={
+              pending?.kind === 'workspace'
+                ? 'library-import-workspace-confirm'
+                : 'library-import-copy'
+            }
+            disabled={
+              busy || (pending?.kind === 'workspace' && !pending.bundles.length)
+            }
             onClick={() => {
               if (pending) void save(pending, true)
             }}
           >
-            Import as a copy
+            {pending?.kind === 'workspace'
+              ? `Restore ${pending.bundles.length} private ${pending.bundles.length === 1 ? 'copy' : 'copies'}`
+              : 'Import as a copy'}
           </Button>
         </div>
       </dialog>

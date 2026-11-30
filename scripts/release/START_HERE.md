@@ -19,13 +19,15 @@ When updating an unpacked extension, replace its files in the same permanent fol
 
 Expand **Documentation site ZIP** to export this guide, its collection or the library. Extract the resulting ZIP and open `index.html` directly. It includes search, human/text/code views and agent files; open redactions block export. The optional final public directory URL adds canonical links and a sitemap. Downloading does not deploy anything. See [site details](docs/OFFLINE_SITES.md).
 
-Use **Settings → Storage & deploy → Export everything (.stepdoc)** before removing browser data, changing profiles or moving the workspace. Restore through **Import** in the destination library. Guides become private copies; originals already present are retained. Archives exclude credentials, trash and version history. Collection/library site exports exclude archived guides. A documentation site is a read-only copy, not an editable workspace backup.
+Use **Settings → Storage & deploy → Export everything (.stepdoc)** before removing browser data, changing profiles or moving the workspace. Restore through **Import** in the destination library. Review the archive counts/titles and confirm Restore private copies. Guides become private, unverified copies; originals already present are retained. Progress reports completed copies and Cancel stops further work. Archives exclude credentials, trash and version history. Collection/library site exports exclude archived guides. A documentation site is a read-only copy, not an editable workspace backup.
 
 ## Optional compiled browser app
 
 Extract `browser/stepdoc-browser.zip` from the kit (or the separate browser ZIP) into its own folder. It includes the already-built app; no package install or compilation is needed. It needs an ordinary static web server, not a storage backend.
 
-With Node.js 22.12+ available, open a terminal in that extracted folder and run:
+With Node.js 22.12+ available, double-click `start-stepdoc.cmd` on Windows, or run `sh start-stepdoc.sh` on macOS/Linux. The launcher starts the local server and opens the ready app in your default browser. Keep its console open; Ctrl+C stops it. It does not install dependencies or contact a backend.
+
+For terminal use without automatically opening a browser, run:
 
 ```text
 node serve.mjs
@@ -55,8 +57,17 @@ Get-FileHash -LiteralPath .\stepdoc-offline.zip -Algorithm SHA256
 
 This delivery uses **local smoke tests only**, per the owner. The adjacent `smoke-results.json` records the exact kit checksum and checks actually run. It is not a full product, browser, accessibility, security or production-host certification. See [release scope and known limits](docs/RELEASE.md). Broader acceptance testing belongs to the owner; no live AI call, billed-account access, store submission or deployment is part of this package.
 
-## Guide organization and recovery (0.2.5)
+## Guide organization and recovery (0.2.6)
 
 Click a guide's title to open Guide details. Enter a collection name and choose Done to group it; leave the name blank to remove it from the group. In Inspector → History, choose Restore to recover older text/details and step order as a private draft. Current screenshots and redactions are retained; deleted steps return without screenshots. The previous current version remains in history. Workspace backups contain current guides, not their entire saved history.
 
 From a collection, choose Manage collection to rename it, combine it with another group, or ungroup its guides. Content/history are kept; if a move stops, retry updates the remaining members. Creating a guide inside a collection automatically adds it there. Guide details also offers Duplicate guide, which creates a private draft with independent redacted image files, and Archive guide / Restore draft. Find archived guides under Archived in the library; collection/library site exports skip them. A duplicate starts fresh history; the original's history stays with the original.
+
+
+## Bulk work, restore previews and storage protection
+
+In the library, choose Select guides. Select up to 50, then Manage selected to assign/remove a collection, archive guides or restore private drafts. Back up selected downloads only those guides and their client-redacted images. In Manage selected, Export selected documentation site creates a read-only offline ZIP without moving guides between collections. Set an optional title/public directory URL; archived guides are excluded and open redactions block export. Nothing is deployed. Selections and action drafts survive a page reload. Batches keep confirmed changes; retry reads current records and skips already-matching guides. Archive is reversible; trash cleanup remains separate.
+
+Duplicate step copies the selected instruction and current visual layers. Undo/Redo buttons and existing keyboard shortcuts can reverse edits. History Restore shows saved text before confirmation; it keeps current protected images, and deleted steps return without screenshots. Preview failures offer Retry without changing the guide.
+
+JSON imports carry metadata only and do not borrow image keys from the old workspace. Use a .stepdoc bundle to move screenshots. Imports reset publication and replay verification. Settings → Storage & deploy reports browser eviction protection and offers an explicit request; browsers can decline it. Keep backups even when protection is granted. The same screen offers transfer archives and download links for every deployment target.

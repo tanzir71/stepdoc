@@ -4,6 +4,25 @@
 
 The `main` branch implements [CODEX_HANDOFF_V2.md](CODEX_HANDOFF_V2.md), with direct commits and no PRs per the owner's instruction. See [PROGRESS_V2.md](PROGRESS_V2.md) for the current milestone and local verification evidence.
 
+Downloads are available for every deployment type:
+
+| Deployment | Download | Setup |
+|---|---|---|
+| Browser / extension | [Complete compiled client kit](site/downloads/stepdoc-offline.zip) · [Browser app](site/downloads/stepdoc-browser.zip) | Extensions need no backend/build tools; the optional app needs a static server. |
+| PHP shared hosting | [Ready-built PHP ZIP](site/downloads/stepdoc-php.zip) | Includes dependencies and the compiled app. Open its `create-setup-key.html`, save your private key and upload the generated hash file outside `public/`; then open `/setup`. PHP 8.1+, PDO SQLite and HTTPS; no Node/Composer on the host. |
+| Cloudflare | [Worker deployment ZIP](site/downloads/stepdoc-cloudflare.zip) | Compiled Worker/app, D1 migrations and admin tool. Install Wrangler; configure your own D1/R2, origin and private key. |
+| Node + Postgres | [Node deployment source ZIP](site/downloads/stepdoc-node.zip) | Includes the compiled SPA, locked Node sources, Dockerfile and setup guide. Install/build on the target platform and configure private Postgres/Storage. |
+| GitHub Pages / static host | [Ready-to-host example site ZIP](site/downloads/stepdoc-static-site.zip) | Extract/upload as-is. Export your own guides through **Documentation site ZIP** in the editor. |
+
+[All-target metadata](site/downloads/deployments.json) ·
+[All-target SHA-256 checksums](site/downloads/deployments-SHA256SUMS.txt) ·
+[Create a private PHP setup key locally](site/docs/php-setup-key.html).
+Downloads contain no configured hosting account, database credentials or deployment.
+
+Contributors rebuild these packages with `pnpm release:build` followed by
+`node scripts/package-deployments.mjs`. The latter uses the locked PHP dependencies,
+compiled Worker/client and explicit tracked Node sources; no hosting deployment is run.
+
 Download the [complete offline release kit](site/downloads/stepdoc-offline.zip)
 and open its `START_HERE.md`. It contains the three compiled extensions, an
 optional [compiled browser app](site/downloads/stepdoc-browser.zip), instructions

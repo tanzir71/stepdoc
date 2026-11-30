@@ -1,5 +1,14 @@
 # Install StepDoc on PHP shared hosting
 
+Ready-built downloads are available from the landing page and
+`site/downloads/stepdoc-php.zip`. That public package includes the PHP dependencies
+and compiled app, with **no shared setup credential**. Open its
+`create-setup-key.html` locally (or `site/docs/php-setup-key.html` on HTTPS), generate
+and privately save your key, then download `setup-key.sha256`. Upload that HASH file
+beside `bootstrap.php`, outside `public/`, before opening `/setup`. No Node,
+Composer or compilation is needed on the host. The build commands and separate
+install-key file below apply to contributors creating an individualized archive.
+
 Optional [AI cleanup](https://github.com/tanzir71/stepdoc/blob/main/docs/v2/AI.md)
 is off by default. After setup, an owner can configure and enable a provider in
 Settings → AI providers, then explicitly request/review suggestions in the editor

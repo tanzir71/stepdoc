@@ -66,7 +66,7 @@ export async function renderLanding() {
     [
       'This browser',
       'Extension only. Guides live in IndexedDB; export when you need to share.',
-      'Load the extension',
+      'Download browser kit',
       'browser',
       '43d42.svg',
       '9524a.svg',
@@ -74,7 +74,7 @@ export async function renderLanding() {
     [
       'Shared hosting',
       'PHP 8.1 + SQLite. No daemons, no cron, no Node.',
-      'upload /stepdoc → public_html',
+      'Download PHP ZIP',
       'php',
       '2671b.svg',
       '32c66.svg',
@@ -82,15 +82,15 @@ export async function renderLanding() {
     [
       'Cloudflare',
       'Workers + D1 + R2 on the free tier.',
-      'npx wrangler deploy',
+      'Download Worker ZIP',
       'cloudflare',
       '316d1.svg',
       'c4590.svg',
     ],
     [
       'Node + Postgres',
-      'Docker image or the Supabase stack.',
-      'docker compose up',
+      'Deployment sources and compiled UI. Build on your host.',
+      'Download Node sources',
       'node',
       'aa14e.svg',
       '26b62.svg',
@@ -98,7 +98,7 @@ export async function renderLanding() {
     [
       'GitHub Pages',
       'Read-only guide sites with llms.txt and JSON.',
-      'Publish → repo',
+      'Download static example',
       'pages',
       '04235.svg',
       'aad3f.svg',
@@ -255,7 +255,7 @@ export async function renderLanding() {
   "name": "Change plan" },
 "expect": { "visible":
   { "role": "dialog" } }</code></pre></section></div></section>
-<section id="self-host" class="hosting shell" aria-labelledby="hosting-title" data-figma="32:7680"><div class="section-heading mobile-only"><p class="eyebrow">Self-host</p><h2 id="hosting-title">Runs where you already pay.</h2></div><h2 class="sd-sr-only desktop-only">Install anywhere</h2><div class="hosting-grid">${hosting.map(([title, description, command, id, desktopIcon, mobileIcon]) => `<a class="hosting-card" href="./docs/#${id}" data-sd="landing-host-${id}">${icon(desktopIcon, 'desktop-only')}${icon(mobileIcon, 'mobile-only')}<div class="hosting-copy"><h3>${title}</h3><p class="desktop-only">${description}</p><code>${escape(command)}</code></div></a>`).join('')}</div></section>
+<section id="self-host" class="hosting shell" aria-labelledby="hosting-title" data-figma="32:7680"><div class="section-heading mobile-only"><p class="eyebrow">Self-host</p><h2 id="hosting-title">Runs where you already pay.</h2></div><h2 class="sd-sr-only desktop-only">Install anywhere</h2><div class="hosting-grid">${hosting.map(([title, description, command, id, desktopIcon, mobileIcon]) => `<a class="hosting-card" href="./downloads/${{ browser: 'stepdoc-offline.zip', php: 'stepdoc-php.zip', cloudflare: 'stepdoc-cloudflare.zip', node: 'stepdoc-node.zip', pages: 'stepdoc-static-site.zip' }[id]}" download data-sd="landing-host-${id}">${icon(desktopIcon, 'desktop-only')}${icon(mobileIcon, 'mobile-only')}<div class="hosting-copy"><h3>${title}</h3><p class="desktop-only">${description}</p><code>${escape(command)}</code></div></a>`).join('')}</div></section>
 <section id="workflow" class="workflow shell desktop-only" aria-labelledby="workflow-title" data-figma="32:7721"><div class="section-heading"><p class="eyebrow">Workflow</p><h2 id="workflow-title">Capture, edit, redact, publish.</h2><p>Everything Scribe users expect, with the parts that usually cost extra built in.</p></div><div class="workflow-grid">
 <article class="workflow-card"><p class="eyebrow">01</p><h3>Capture</h3><p>Clicks, selects and navigation become steps with screenshots. Typed values never do.</p><figure class="mini-capture" aria-label="Example captured steps">${[
     ['01', 'Go to app.ledgerly.io/settings', 'navigate'],

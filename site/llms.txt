@@ -9,6 +9,8 @@ Guide schema: https://tanzir71.github.io/stepdoc/site/docs/guide.schema.json
 
 ## Available now
 
+- Every hosting target has a download in site/downloads/deployments.json: browser/extension kit, PHP shared-host ZIP with included dependencies and private browser-generated bootstrap, compiled Cloudflare Worker/app, Node deployment sources plus compiled SPA/Dockerfile (build required), and a ready-to-host static example library. Checksums: site/downloads/deployments-SHA256SUMS.txt. Downloads do not provision/deploy services.
+
 - Compiled unsigned Chrome/Edge/Firefox extension ZIPs with offline exports; install instructions are in the documentation. Store listings are not available yet.
 - The complete offline client kit includes all three compiled extensions, an optional compiled browser app with a loopback static server, instructions and licenses. Download: site/downloads/stepdoc-offline.zip. Integrity metadata/checksums and a smoke-only receipt accompany it; no full-release certification or deployment is claimed.
 - Documentation site ZIPs with a searchable collection index, offline human/text/code views, embedded assets and agent companions. Export one guide, its collection or the library; open redactions block download. The optional final public URL enables canonical links and a sitemap. Downloading does not deploy anything.

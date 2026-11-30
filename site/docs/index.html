@@ -170,15 +170,39 @@ pnpm build:extension</code></pre>
           <article id="php">
             <h3>Shared hosting — PHP + SQLite</h3>
             <p>
+              <a
+                data-sd="docs-download-php"
+                href="../downloads/stepdoc-php.zip"
+                download
+                >Download ready-built PHP ZIP</a
+              >
+              · <a href="php-setup-key.html">Create your private setup key</a>
+            </p>
+            <p>
               PHP 8.1+, the static app and a front controller support sign-in,
               pairing, captures and private backups. Keep SQLite and blobs
-              outside <code>public_html</code>. Build the local installer
-              archive with <code>pnpm build:php</code>; remaining API and
-              operational checks are tracked in the repository.
+              outside <code>public_html</code>. The ZIP includes PHP
+              dependencies and the compiled app; no Node or Composer is needed
+              on your host. Use the included
+              <code>create-setup-key.html</code> to generate your private key
+              and download <code>setup-key.sha256</code>. Upload that hash
+              beside <code>bootstrap.php</code>, outside the public document
+              root, then open <code>/setup</code>. Remaining API and operational
+              checks are tracked in the repository.
             </p>
           </article>
           <article id="cloudflare">
             <h3>Cloudflare — Workers + D1 + R2</h3>
+            <p>
+              <a
+                data-sd="docs-download-cloudflare"
+                href="../downloads/stepdoc-cloudflare.zip"
+                download
+                >Download compiled Worker deployment ZIP</a
+              >
+              — includes the app and D1 migrations; configure your own resources
+              and private key.
+            </p>
             <p>
               The Worker serves the app, D1 guide/history storage and private R2
               images. Passkey/recovery/optional-email sign-in, extension pairing
@@ -195,6 +219,16 @@ pnpm build:extension</code></pre>
           <article id="node">
             <h3>Node + Postgres</h3>
             <p>
+              <a
+                data-sd="docs-download-node"
+                href="../downloads/stepdoc-node.zip"
+                download
+                >Download Node deployment source ZIP</a
+              >
+              — includes the compiled SPA and Dockerfile; install/build on the
+              target platform.
+            </p>
+            <p>
               Next.js serves the v2 app, sign-in, pairing, captures, guide
               history and private unchanged images through a separate Postgres
               schema and private Supabase Storage. Set
@@ -210,6 +244,15 @@ pnpm build:extension</code></pre>
           </article>
           <article id="pages">
             <h3>GitHub Pages and static exports</h3>
+            <p>
+              <a
+                data-sd="docs-download-static"
+                href="../downloads/stepdoc-static-site.zip"
+                download
+                >Download ready-to-host example site ZIP</a
+              >. Export your own guide library through Documentation site ZIP in
+              the editor.
+            </p>
             <p>
               The generated HTML guide is self-contained and can be hosted as a
               static file. Download the example HTML or its JSON, Markdown,

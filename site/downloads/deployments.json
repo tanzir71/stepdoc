@@ -1,0 +1,48 @@
+{
+  "format": "stepdoc/deployments@1",
+  "version": "0.2.3",
+  "artifacts": [
+    {
+      "target": "php-sqlite",
+      "file": "stepdoc-php.zip",
+      "bytes": 2023487,
+      "sha256": "46fc29e8e398204f5c716b6099485dec50c608574803d0a9a8f13648610e34a8",
+      "setup": "Upload the compiled package; generate the private setup key/hash locally; PHP 8.1+, PDO SQLite and HTTPS."
+    },
+    {
+      "target": "cloudflare",
+      "file": "stepdoc-cloudflare.zip",
+      "bytes": 1022550,
+      "sha256": "42376df7aad140e53bc257d79cc30bdcee4634fb3e92fd41649f1910a85076a2",
+      "setup": "Compiled Worker + app; install Wrangler and configure/provision your own D1/R2 and private key."
+    },
+    {
+      "target": "node-postgres",
+      "file": "stepdoc-node.zip",
+      "bytes": 1377273,
+      "sha256": "2d1b83127d4502b8d96f65da1ffc8547bdc04b9dd07917bfd9bb33e95c9793a8",
+      "setup": "Node source/build package + compiled SPA; install/build on target or use included Dockerfile; configure private Postgres/Storage."
+    },
+    {
+      "target": "static-site",
+      "file": "stepdoc-static-site.zip",
+      "bytes": 457583,
+      "sha256": "48f3f71c8688cc8abbdd105159869b14f65e924cede93d7b781034e915e78049",
+      "setup": "Ready-to-host read-only example site. Export your own guides through Documentation site ZIP in the editor."
+    },
+    {
+      "target": "browser-extension",
+      "file": "stepdoc-offline.zip",
+      "bytes": 4405403,
+      "sha256": "b6da56c685a7ac4cd3a6face82d673da4ccbcb433f9107df022de62e5d7bb008",
+      "setup": "Compiled Chrome/Edge/Firefox kit; no backend/build tools."
+    },
+    {
+      "target": "browser-app",
+      "file": "stepdoc-browser.zip",
+      "bytes": 601046,
+      "sha256": "5e38403b3a6ed4bdcafcc98130b0fad457ff41eb69aae09e91d6371ea1515ba8",
+      "setup": "Compiled SPA; local/static web server."
+    }
+  ]
+}

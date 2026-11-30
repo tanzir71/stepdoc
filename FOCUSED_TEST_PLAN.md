@@ -46,3 +46,24 @@ browser/platform matrices, repeated release-wide export runs and unrelated
 performance audits. Use local fixtures/mocks; no live services or AI accounts.
 Keep diagnostics to bounded IDs/phases/counts/statuses, never values, credentials
 or raw pixels. Broader testing stays with the owner.
+
+## Start/bootstrap result — 2026-11-30
+
+The owner approved this investigation only. The focused check against the actual
+delivered Chrome ZIP passes: installed-ID/private-page bootstrap fallback,
+normal Start reply, a held producer acknowledgement after source navigation,
+bounded failure/cancel/late-reply handling, and the real panel's retry capturing
+one masked step with review retained after reload. The historical transport/
+bootstrap failure did not reproduce; its cause remains unconfirmed. No runtime
+fix or archive rebuild is justified by this result.
+
+Run only this scenario from the repository root:
+
+```powershell
+pnpm --filter @stepdoc/extension exec node scripts/verify-start-smoke.mjs
+```
+
+Evidence: `test-results/capture-start-focused.log/.exit` (0). The preceding
+attempt stopped at a harness URL-construction error (`chrome-extension:` has an
+opaque `URL.origin`); that setup issue was corrected before exercising Start.
+No broad suite ran. Ask before moving to the next defect package.

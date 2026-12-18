@@ -101,3 +101,7 @@ Capture verification steps: `apps/extension/MANUAL_TEST.md`.
 - **Extension captures nothing** → confirm the app URL in extension settings matches where the web app runs, and reload the extension after rebuilding.
 - **Screenshots missing in guides** → check the Supabase Storage bucket exists (created by the migration) and the service key in `.env.local` is correct.
 - **Public link works but editor doesn't** → by design; the editor is meant for you only, behind your network. Keep it unexposed.
+
+## Licence
+
+MIT: see [LICENSE](LICENSE).
